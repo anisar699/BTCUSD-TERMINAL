@@ -9,6 +9,7 @@ const pressed = (x,on)=>id(x).setAttribute('aria-pressed',on);
 const utc = (s)=>new Date(s*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
 const chart = createChart(id('chart'), {
   autoSize:true,
+  localization:{locale:"en-US"},
   layout:{background:{type:ColorType.Solid,color:'#14171c'},textColor:'#a6b0bf',fontSize:12,attributionLogo:true},
   grid:{vertLines:{color:'#242933'},horzLines:{color:'#242933'}},
   rightPriceScale:{borderColor:'#313846',minimumWidth:76},
