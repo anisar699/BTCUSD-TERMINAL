@@ -49,10 +49,10 @@ test('Market recovers after a failed config request and exposes a later candle f
   assert.equal(views.at(-1).bars[0].close,bar.close);
 });
 
-test('a real socket message promotes a polled trade without duplicate alerts, and timeframe changes keep the socket',async t=>{
+test('WebSocket promotes polled trades once, survives timeframe changes and fails over after a disconnect',async t=>{
   const sockets=[], events=[], views=[];
   class Socket {
-    constructor(){this.readyState=1;this.messages=[];sockets.push(this);}
+    constructor(url){this.url=url;this.readyState=1;this.messages=[];sockets.push(this);}
     send(raw){this.messages.push(JSON.parse(raw));}
     close(){this.readyState=3;}
     emit(msg){this.onmessage({data:JSON.stringify(msg)});}
@@ -91,4 +91,19 @@ test('a real socket message promotes a polled trade without duplicate alerts, an
   assert.deepEqual(sockets[0].messages.slice(-2).map(x=>[x.method,x.params.interval]),[['unsubscribe',15],['subscribe',1]]);
   assert.equal(views.at(-1).view.state,'Live');
   assert.equal(views.at(-1).bars.at(-1).close,50100);
+  assert.equal(sockets[0].url,'wss://ws.kraken.com/v2');
+  sockets[0].onerror();
+  await turn();
+  assert.equal(sockets[0].readyState,3);
+  assert.equal(views.at(-1).view.state,'Snapshot');
+  t.mock.timers.tick(5_500);
+  assert.equal(sockets[1].url,'wss://beta-ws.kraken.com/v2');
+  sockets[1].onopen();
+  sockets[1].emit({channel:'heartbeat'});
+  await turn();
+  assert.equal(views.at(-1).view.state,'Snapshot');
+  sockets[1].emit(batch);
+  await turn();
+  assert.equal(views.at(-1).view.state,'Live');
+  assert.equal(events.length,1);
 });

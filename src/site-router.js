@@ -11,7 +11,7 @@ const routes=new Map([
 ]);
 const commerce=new Set(['/api/plans','/api/account','/api/account/trial','/api/account/device','/api/support','/api/owner','/api/owner/access','/api/owner/ticket','/api/owner/export.csv','/api/owner/payment-wallets','/api/payment','/api/payment/order','/api/payment/verify']);
 const headerBase={'x-content-type-options':'nosniff','referrer-policy':'same-origin',
-  'content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://ws.kraken.com; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"};
+  'content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://ws.kraken.com wss://beta-ws.kraken.com; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"};
 const challengeOrigin='https://challenges.cloudflare.com';
 const indexable=['/','/terminal','/demo','/learn','/methodology','/help','/legal'];
 const lockedFiles=new Set(['/owner.html','/research.html']);

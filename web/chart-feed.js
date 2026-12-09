@@ -2,6 +2,10 @@ import {normalizeStream, ohlcSubscription, subscription} from '../src/kraken-str
 import {marketDisplay, requestJsonWithDeadline, wsFreshMs} from '../src/market-display.js';
 import {readTradeBatch, accumulateTrades, displayTradeBars, isFreshTrade} from '../src/kraken-trades.js';
 
+// Kraken's public Beta API uses the same production trading engine as its primary API.
+const directEndpoints = ['wss://ws.kraken.com/v2', 'wss://beta-ws.kraken.com/v2'];
+const wireTimeout = 12_000;
+
 export async function getKrakenHistory(frame, controller) {
   const snapshot = await requestJsonWithDeadline('/api/market?frame=' + encodeURIComponent(frame), controller);
   if (snapshot.pair !== 'BTC/USD' || snapshot.frame !== frame || snapshot.source !== 'Kraken Spot' || !snapshot.bars?.length) {
@@ -15,6 +19,7 @@ export async function getKrakenHistory(frame, controller) {
 export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, monitorBackground}) {
   let enabled, clockSkew = 0, frame, tag = 0, snapshot, error, configRequest;
   let socket, relay, reconnect, retries = 0, request, poll, paint;
+  let endpoint = 0, socketActivity = 0;
   let book, ohlc, tradeState, quote, started = 0, lastRelayAttempt = 0, lastPoll = 0;
 
   const now = () => Date.now() + clockSkew;
@@ -80,14 +85,20 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
   function connect() {
     if (preferRelay || !ready() || socket || reconnect || !globalThis.WebSocket) return;
     let ws;
-    try { ws = new WebSocket('wss://ws.kraken.com/v2'); } catch { return; }
+    try { ws = new WebSocket(directEndpoints[endpoint]); } catch { retryDirect(); return; }
     socket = ws;
+    socketActivity = Date.now();
+    ws.onclose = () => lostSocket(ws);
+    ws.onerror = () => dropSocket(ws);
     ws.onopen = () => {
       if (socket !== ws) return;
-      for (const message of subscription(frame)) ws.send(JSON.stringify(message));
+      socketActivity = Date.now();
+      try { for (const message of subscription(frame)) ws.send(JSON.stringify(message)); }
+      catch { dropSocket(ws); }
     };
     ws.onmessage = (event) => {
       if (socket !== ws || !ready()) return;
+      socketActivity = Date.now();
       try {
         const message = JSON.parse(event.data);
         if (message.channel === 'trade') { consume(message, 'direct'); return; }
@@ -102,14 +113,26 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
         scheduleUpdate();
       } catch {}
     };
-    ws.onclose = () => {
-      if (socket !== ws) return;
-      socket = ohlc = book = null;
-      if (quote?.transport === 'direct') quote = undefined;
-      scheduleUpdate();
-      fallback();
-      if (ready()) reconnect = setTimeout(() => { reconnect = null; connect(); }, Math.min(30_000, 5000 * 2 ** Math.min(retries++,3)) + Math.random() * 350);
-    };
+  }
+
+  function retryDirect() {
+    endpoint = (endpoint + 1) % directEndpoints.length;
+    if (ready()) reconnect = setTimeout(() => { reconnect = null; connect(); }, Math.min(30_000, 5000 * 2 ** Math.min(retries++,3)) + Math.random() * 350);
+  }
+
+  function lostSocket(ws) {
+    if (socket !== ws) return;
+    socket = ohlc = book = null;
+    if (quote?.transport === 'direct') quote = undefined;
+    scheduleUpdate();
+    void fallback();
+    retryDirect();
+  }
+
+  function dropSocket(ws) {
+    if (socket !== ws) return;
+    lostSocket(ws);
+    try { ws.close(); } catch {}
   }
 
   function connectRelay(time) {
@@ -227,7 +250,13 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     if (enabled) void refresh();
     else if (enabled === undefined && !document.hidden) void configure();
   }, 12_000);
-  setInterval(() => { if (ready()) { update(); void fallback(); } }, 1000);
+  setInterval(() => {
+    if (!ready()) return;
+    // Kraken heartbeats count as wire activity, but only trades can make a quote Live.
+    if (socket && Date.now() - socketActivity >= wireTimeout) dropSocket(socket);
+    update();
+    void fallback();
+  }, 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && !monitorBackground()) { disconnect(); update(); }
     else if (enabled === undefined) void configure();
