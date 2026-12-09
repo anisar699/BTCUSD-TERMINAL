@@ -20,7 +20,7 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
     .replace('The <a href="/terminal">Market chart</a> is public.','The <a href="/terminal">Market chart</a> and <a href="/demo">Demo</a> are public.')
     .replace('<!-- BTC_OFFERINGS -->',guest?accessCard:renderPricing())
     .replace('Explore the chart and Replay with practice candles.','Explore a frozen window of closed Kraken candles, or import a BTC/USD recording.')
-    .replace('Follow Kraken BTC/USD Spot in Market. Use Demo / Replay to practise on synthetic candles or import your own recording.','Market uses Kraken BTC/USD Spot when access is enabled. Import your own recording to use Demo and Replay.')
+    .replace('Follow Kraken BTC/USD Spot in Market. Use Demo / Replay to practise on synthetic candles or import your own recording.','Follow Kraken BTC/USD Spot in Market. In Demo / Replay, use a frozen window of closed Kraken candles or import your own recording.')
     .replace('The separate demo uses practice or imported candles.','Demo and Replay use a frozen Kraken snapshot or a recording you import.')
     .replace('The public Market chart uses Kraken BTC/USD Spot. Demo and Replay use synthetic practice candles or recordings you import.','Market uses Kraken BTC/USD Spot when access is enabled. Demo and Replay use a frozen Kraken snapshot or a recording you import.')
     .replace('Practice prices are not market quotes.','Imported recordings do not provide live market quotes.');
@@ -58,7 +58,7 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
       .replace('Send a ticket through <a href="/help">Help &amp; Support</a>.','See <a href="/help">Help</a> for recording and Replay instructions.');
     if(formPages.has(page))html=html.replace('<html lang="en">','<html lang="en" data-account-mode="guest">')
       .replace('Sign in with email','Sign in with an access key')
-      .replace('<a class="btn block" href="/terminal">Open chart</a>','<a class="btn gold block" href="/demo">Open Demo / Replay</a>')
+      .replace('<a class="btn block" href="/terminal">Open chart</a>','<a class="btn block" href="/terminal">Open Market chart</a><a class="btn block" href="/demo">Open Demo / Replay</a>')
       .replace(/<a href="\/trial">Start free trial<\/a> · /,'');
     if(page==='plans')html=html.replace('The Kraken BTC/USD chart is public during review. These Pro prices are for reference and checkout is disabled.','The Kraken BTC/USD chart and Replay are free to use.')
       .replace('aria-label="Pro pricing"','aria-label="Free access"')
@@ -66,13 +66,17 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
     if(page==='commercial')html=html.replace('Pro pricing is shown for reference. The public Market chart uses Kraken BTC/USD Spot. Checkout is disabled.','The public Kraken Market chart and Replay are free to use.');
     if(page==='trial')html=html.replace(/    <ul class="perks">.*?<\/ul>\n/,'')
       .replace(/    <p class="note">By starting the trial[\s\S]*?<\/p>\n/,'')
-      .replace('<title>Free 1-day trial · BTC/USD Terminal</title>','<title>Guest preview · BTC/USD Terminal</title>');
+      .replace('<title>Free 1-day trial · BTC/USD Terminal</title>','<title>Member trial · BTC/USD Terminal</title>')
+      .replace('<h2 id="account-title">Free 1-day trial</h2>','<h2 id="account-title">Member trial</h2>')
+      .replace('Start a one-time trial on your BTC Terminal account. No card or payment is needed.','Market and Demo are already free. Sign in with an access key to check your account’s trial eligibility.');
+    if(page==='legal')html=html.replace('Your BTC Terminal account can start one 24-hour trial. The trial ends automatically.','Market and Demo are free to use. Accounts with an access key can start one 24-hour trial, which ends automatically.')
+      .replace('This staging site uses an emailed sign-in code. The terminal stores your email address, account identifier, trial and access dates, and support tickets that you submit.','Account sign-in uses access keys. The terminal stores account identifiers, access and trial dates, and support tickets you submit.');
   }else if(formPages.has(page)){
     html=html.replace('</body>','<script type="module" src="/cloudflare-forms.js"></script>\n</body>');
   }
-  if(page==='account'){
-    html=html.replace('<a class="btn block" href="/terminal">Open chart</a>',
-      '<a class="btn block" href="/terminal">Open chart</a>\n      <button type="button" id="sign-out" class="btn block" hidden>Sign out</button>');
+  if(page==='account'||page==='trial'){
+    const ownerLink='<a class="btn block" href="/admin" id="owner-link" hidden>Owner dashboard</a>';
+    html=html.replace(ownerLink,ownerLink+'\n      <button type="button" id="sign-out" class="btn block" hidden>Sign out</button>');
   }
   await writeFile(file,html);
 }

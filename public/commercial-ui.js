@@ -26,7 +26,7 @@ async function account(){
     text('account-detail',x.expiresAt&&['trial','granted'].includes(x.state)?'Access expires '+date(x.expiresAt)+'.':
       x.canStart?'Your account is eligible for a free 24-hour trial.':'You can open the public chart or use Demo / Replay.');
     el('trial-form').hidden=!x.canStart;el('owner-link').hidden=!x.owner;el('sign-in').hidden=true;
-    if(el('device-panel'))el('device-panel').hidden=false;
+    if(el('device-panel')&&!guestPreview){el('device-panel').hidden=false;void refreshDevice();}
     if(el('sign-out'))el('sign-out').hidden=false;
   }catch(e){
     text('account-state',e.status===401?(guestPreview?'Guest access':''):'Account unavailable');
@@ -271,23 +271,20 @@ if(el('create-order')){
   checkout().catch(error=>text('checkout-status',error.message));
 }
 
-if(el('device-panel')){
+async function refreshDevice(){
   const button=el('device-button');
-  const refreshDevice=async()=>{
-    try{
-      const data=await api('/api/account/device');
-      text('device-status',data.active?'This browser is active until '+date(data.expiresAt)+'.':data.bound?'Another browser is active.':'No browser is active yet.');
-      button.hidden=data.active;
-      button.textContent=data.bound?'Switch to this browser':'Activate this browser';
-      button.onclick=async()=>{
-        if(data.bound&&!window.confirm('Switch checkout access to this browser? The previous browser will lose checkout access.'))return;
-        button.disabled=true;
-        try{await api('/api/account/device',{confirm:true,replace:data.bound});await refreshDevice();}
-        catch(e){text('device-status',e.message);}finally{button.disabled=false;}
-      };
-    }catch(error){text('device-status',error.message);}
-  };
-  void refreshDevice();
+  try{
+    const data=await api('/api/account/device');
+    text('device-status',data.active?'This browser is active until '+date(data.expiresAt)+'.':data.bound?'Another browser is active.':'No browser is active yet.');
+    button.hidden=data.active;
+    button.textContent=data.bound?'Switch to this browser':'Activate this browser';
+    button.onclick=async()=>{
+      if(data.bound&&!window.confirm('Switch checkout access to this browser? The previous browser will lose checkout access.'))return;
+      button.disabled=true;
+      try{await api('/api/account/device',{confirm:true,replace:data.bound});await refreshDevice();}
+      catch(e){text('device-status',e.message);}finally{button.disabled=false;}
+    };
+  }catch(error){text('device-status',error.message);}
 }
 
 if(el('sign-out'))el('sign-out').onclick=async event=>{

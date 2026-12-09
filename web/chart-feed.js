@@ -13,7 +13,7 @@ export async function getKrakenHistory(frame, controller) {
 // A single selected-frame socket owns the book, trades and forming candle.
 // The independently fetched REST history is the authority for final candles.
 export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, monitorBackground}) {
-  let enabled = false, clockSkew = 0, frame, tag = 0, snapshot, error, configRequest;
+  let enabled, clockSkew = 0, frame, tag = 0, snapshot, error, configRequest;
   let socket, relay, reconnect, retries = 0, request, poll, paint;
   let book, ohlc, tradeState, quote, started = 0, lastRelayAttempt = 0, lastPoll = 0;
 
@@ -34,7 +34,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
       ohlcConnected:composed.source?.channel === 'trade' ? tradeConnected() : socket?.readyState === 1, error, now:time});
     const orderBook = socket?.readyState === 1 && book && time - book.at < wsFreshMs ? book :
       snapshot && !snapshot.offlineSaved && navigator.onLine !== false && time - (snapshot.tickerAt ?? snapshot.checkedAt) < 45_000 ? snapshot : null;
-    onView({frame, snapshot, bars:composed.bars, view, book:orderBook});
+    onView({frame, snapshot, bars:composed.bars, view, book:orderBook, error});
   }
 
   function scheduleUpdate() {
@@ -146,8 +146,8 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     try {
       const data = await getKrakenHistory(frame, controller);
       if (tag !== expected || controller.signal.aborted) return;
-      snapshot = data;
-      error = false;
+      if (!data.offlineSaved || !snapshot) snapshot = data;
+      error = data.offlineSaved === true;
     } catch {
       if (tag === expected && !controller.signal.aborted) error = true;
     } finally {
@@ -188,25 +188,31 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
   }
 
   function configure() {
-    if (configRequest) return configRequest;
+    if (configRequest || navigator.onLine === false) return configRequest;
     const started = Date.now();
     configRequest = requestJsonWithDeadline('/api/config?clock=1', new AbortController(), {timeout:9000}).then(config => {
+      if (typeof config?.liveEnabled !== 'boolean') throw Error('Unexpected market configuration');
       if (Number.isFinite(config.serverTime)) clockSkew = config.serverTime - (Date.now() + started) / 2;
-      enabled = config.liveEnabled === true;
+      enabled = config.liveEnabled;
+      if (!enabled) snapshot = undefined;
       error = !enabled;
       onAccess(enabled);
       resume();
       update();
-    }).catch(() => { error = true; onAccess(false); update(); })
+    }).catch(() => { error = true; update(); })
       .finally(() => { configRequest = null; });
     return configRequest;
   }
   const retry = () => enabled ? refresh() : configure();
   void configure();
-  setInterval(refresh, 12_000);
+  setInterval(() => {
+    if (enabled) void refresh();
+    else if (enabled === undefined && !document.hidden) void configure();
+  }, 12_000);
   setInterval(() => { if (ready()) { update(); void fallback(); } }, 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && !monitorBackground()) { disconnect(); update(); }
+    else if (enabled === undefined) void configure();
     else resume();
   });
   window.addEventListener('offline', () => { disconnect(); update(); void restoreOffline(); });
@@ -218,7 +224,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     frame = next;
     snapshot = cached;
     tradeState = quote = undefined;
-    error = false;
+    error = enabled === false;
     update();
     resume();
     void restoreOffline();

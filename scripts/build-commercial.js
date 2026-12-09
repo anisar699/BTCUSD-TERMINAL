@@ -5,7 +5,7 @@ import {renderPricing} from '../src/pricing.js';
 const source=resolve('dist');
 const assets={};
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
-  '.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8','.woff2':'font/woff2','.jpg':'image/jpeg'};
+  '.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8','.woff2':'font/woff2','.jpg':'image/jpeg','.png':'image/png'};
 async function scan(dir,base=''){
   for(const entry of await readdir(dir,{withFileTypes:true})){
     if(entry.name==='.openai'||entry.name==='server')continue;
@@ -14,7 +14,7 @@ async function scan(dir,base=''){
     else {
       const extension=extname(file),type=types[extension];
       if(!type)continue;
-      const base64=extension==='.woff2'||extension==='.jpg';
+      const base64=extension==='.woff2'||extension==='.jpg'||extension==='.png';
       assets[key]={type,body:await readFile(file,base64?'base64':'utf8'),base64};
     }
   }

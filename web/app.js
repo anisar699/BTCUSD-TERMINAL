@@ -1597,7 +1597,7 @@ import './style.css';
   /* ================= legend ================= */
   chart.subscribeCrosshairMove(function (p) { legend(p && p.logical != null ? Math.round(p.logical) : null); });
   function legend(i) {
-    var A = S.A, B = S.bars[S.tf]; if (!B || !B.length) return;
+    var A = S.A, B = S.bars[S.tf]; if (!B || !B.length) { put('legend',''); return; }
     if (i == null || i < 0 || i >= B.length) i = B.length - 1;
     var b = B[i], pc = i ? B[i - 1].c : b.o, ch = b.c - pc, el = $('legend');
     var I = A && A.I;
@@ -1852,19 +1852,25 @@ import './style.css';
     hdrFrame = (window.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(function () { hdrFrame = 0; drawHeader(); });
   }
   function drawHeader() {
-    var B = S.bars[S.tf], t = S.tick, last = t ? t.mid : B && B.length ? B[B.length - 1].c : null;
-    var pe = $('price'), prev = drawHeader.v;
-    if (last != null && isFinite(last)) {
-      put('price', fmt(last));
-      if (prev != null && last !== prev) {
-        pe.classList.toggle('tick-up', last > prev); pe.classList.toggle('tick-down', last < prev);
-        clearTimeout(drawHeader.ft); drawHeader.ft = setTimeout(function () { pe.classList.remove('tick-up', 'tick-down'); }, 700);
-      }
-      drawHeader.v = last;
-      var title = (S.flash ? '🔔 ' + S.flash + ' · ' : '') + fmt(last) + ' · BTCUSD Terminal';
-      if (document.title !== title) document.title = title;
+    var t = S.tick, pe = $('price'), prev = drawHeader.v;
+    if (!Number.isFinite(t?.mid)) {
+      ['price','bid','ask','spr','dh','dl'].forEach(id => put(id,'—'));
+      put('chg','');
+      $('rmark').hidden = true;
+      pe.classList.remove('tick-up','tick-down');
+      drawHeader.v = null;
+      if (document.title !== 'BTC/USD Terminal') document.title = 'BTC/USD Terminal';
+      return;
     }
-    if (!t) { ['price','bid','ask','spr','dh','dl'].forEach(id => put(id,'—')); put('chg',''); drawHeader.v = null; return; }
+    var last = t.mid;
+    put('price', fmt(last));
+    if (prev != null && last !== prev) {
+      pe.classList.toggle('tick-up', last > prev); pe.classList.toggle('tick-down', last < prev);
+      clearTimeout(drawHeader.ft); drawHeader.ft = setTimeout(function () { pe.classList.remove('tick-up', 'tick-down'); }, 700);
+    }
+    drawHeader.v = last;
+    var title = (S.flash ? '🔔 ' + S.flash + ' · ' : '') + fmt(last) + ' · BTCUSD Terminal';
+    if (document.title !== title) document.title = title;
     var ce = put('chg', !Number.isFinite(t.pct) ? '' : (t.pct >= 0 ? '+' : '') + t.pct.toFixed(2) + '% today'), cc = 'chg num ' + (t.pct >= 0 ? 'pos' : 'neg');
     if (ce.className !== cc) ce.className = cc;
     // a price worked out from recorded candles has no bid, ask or spread to show (audit C5)
@@ -2637,7 +2643,7 @@ import './style.css';
     $('retryFeed').hidden = !allowRetry;
   }
 
-  function acceptView({frame, snapshot, bars, view, book}) {
+  function acceptView({frame, snapshot, bars, view, book, error}) {
     if (frame !== restFrames[S.tf]) return;
     const previous = S.bars[S.tf];
     const previousTail = previous?.at(-1), tail = bars.at(-1);
@@ -2658,7 +2664,7 @@ import './style.css';
     } : null;
     S.stale[S.tf] = !view.historyFresh;
     if (candlesChanged) {
-      if (restChanged || !previousTail || bars.length !== previous.length || tail.time !== previousTail.t) {
+      if (restChanged || !previousTail || !tail || bars.length !== previous.length || tail.time !== previousTail.t) {
         S.bars[S.tf] = terminalBars(bars);
         S.rev[S.tf] = (S.rev[S.tf] || 0) + 1;
         recompute(true);
@@ -2675,8 +2681,12 @@ import './style.css';
       if (snapshot?.offlineSaved && navigator.onLine === false) $('marketAccess').hidden = true;
       if (needsFit) { fitRecent(); needsFit = false; }
       saApplyShow();
-    } else if (view.state === 'Unavailable' || !marketAccess && $('marketAccess').dataset.checked === 'yes') {
-      chartMessage('Could not load Kraken BTC/USD candles. Check Market access or retry.', true);
+    } else if (!marketAccess && $('marketAccess').dataset.checked === 'yes') {
+      chartMessage('Market access is unavailable for this session.', true);
+    } else if (navigator.onLine === false) {
+      chartMessage('You are offline. No saved Kraken candles are available for this timeframe.', true);
+    } else if (error) {
+      chartMessage('Could not load Kraken BTC/USD candles. Retry or wait for the next connection attempt.', true);
     }
     drawHeader();
     drawQuoteLine(quote, view.state);
@@ -2704,10 +2714,11 @@ import './style.css';
     try {
       const snapshot = await getKrakenHistory(restFrames[tf], controller);
       if (controller.signal.aborted || tf === S.tf) return;
+      if (snapshot.offlineSaved && snapshots.has(tf)) return;
       snapshots.set(tf, snapshot);
       S.bars[tf] = terminalBars(snapshot.bars);
       S.rev[tf] = (S.rev[tf] || 0) + 1;
-      S.stale[tf] = false;
+      S.stale[tf] = snapshot.offlineSaved === true;
       S.dirty = true;
       scheduleSide();
     } catch {
@@ -2738,7 +2749,7 @@ import './style.css';
     const url = new URL(location.href);
     url.searchParams.set('tf', restFrames[tf]);
     history.replaceState(history.state, '', url);
-    if (isDemo) { showDemo(); void getDemoWindow(tf); return; }
+    if (isDemo) { stopReplay(); showDemo(); void getDemoWindow(tf); return; }
     S.tick = null;
     recompute(true);
     chartMessage('Loading ' + tf + ' Kraken candles…');
@@ -2805,7 +2816,7 @@ import './style.css';
     $('replaySlider').disabled = !all.length;
     put('replayPosition', cursor + ' / ' + all.length + (last ? ' · ' + crossTime(last.t) : ''));
     $('replayToggle').setAttribute('aria-pressed', String(replay));
-    $('replayToggle').disabled = !all.length;
+    $('replayToggle').disabled = !replay && !all.length;
     candle.applyOptions({lastValueVisible:true, priceLineVisible:true});
     recompute(true);
     saTick();
