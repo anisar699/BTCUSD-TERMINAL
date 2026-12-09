@@ -7,6 +7,7 @@ const tradeCacheMs=1800;
 const relaySubscription={method:'subscribe',params:{channel:'trade',symbol:['BTC/USD'],snapshot:false}};
 const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
 let tradeCache,pending;
+let relayRetryAt=0;
 
 export function unpackTradeSnapshot(payload,now=Date.now()){
   if(!Array.isArray(payload?.error)||payload.error.length)throw Error('Kraken trades unavailable');
@@ -50,6 +51,11 @@ async function connectSocket(request,fetcher,socketFactory){
     if(request.signal.aborted)abort();
     const r=await fetcher(wsUrl,{headers:{Upgrade:'websocket'},signal:handshake.signal});
     if(r.status===101&&r.webSocket)return {ws:r.webSocket,accept:true};
+    if(r.status===429){
+      const header=r.headers.get('retry-after');
+      const delay=header&&(/^\d+$/.test(header)?Number(header)*1000:Date.parse(header)-Date.now());
+      return {retryMs:Number.isFinite(delay)?Math.max(120_000,delay):600_000};
+    }
   }catch{}
   finally{clearTimeout(timeout);request.signal.removeEventListener('abort',abort);}
   if(!socketFactory||request.signal.aborted)return null;
@@ -75,9 +81,16 @@ const sseHeaders={'content-type':'text/event-stream; charset=utf-8','cache-contr
   'x-content-type-options':'nosniff','x-accel-buffering':'no'};
 
 export async function relayKrakenTrades(request,{fetcher=fetch,lifetime=115_000,socketFactory}={}){
+  const useCooldown=fetcher===fetch&&!socketFactory;
+  const unavailable=(delay='retry later')=>new Response('event: relay-unavailable\ndata: '+delay+'\n\n',{headers:sseHeaders});
+  if(useCooldown&&Date.now()<relayRetryAt)return unavailable(relayRetryAt-Date.now());
   const factory=socketFactory??(fetcher===fetch&&globalThis.WebSocket?url=>new WebSocket(url):null);
   const upstream=await connectSocket(request,fetcher,factory);
-  if(!upstream)return new Response('event: relay-unavailable\ndata: retry later\n\n',{headers:sseHeaders});
+  if(!upstream)return unavailable();
+  if(upstream.retryMs){
+    if(useCooldown)relayRetryAt=Date.now()+upstream.retryMs;
+    return unavailable(upstream.retryMs);
+  }
   const {ws,accept}=upstream;
   const encoder=new TextEncoder();
   let cleanup=()=>{};

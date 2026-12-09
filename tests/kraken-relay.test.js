@@ -108,6 +108,13 @@ test('unsupported relay returns a terminal SSE event so the UI can cool down ret
  const result=await relayKrakenTrades(new Request('https://btc.example.net/api/market/stream'),{fetcher:async()=>new Response('',{status:502})});
  assert.match(await result.text(),/event: relay-unavailable/);
 });
+test('rate limiting respects Kraken Retry-After and skips a second handshake',async()=>{
+ const req=new Request('https://btc.example.net/api/market/stream');
+ const fetcher=async()=>new Response('',{status:429,headers:{'retry-after':'300'}});
+ const socketFactory=()=>assert.fail('A throttled Kraken connection must not be retried immediately');
+ const result=await relayKrakenTrades(req,{fetcher,socketFactory});
+ assert.equal(await result.text(),'event: relay-unavailable\ndata: 300000\n\n');
+});
 test('a trailing slash keeps the relay on the SSE transport',async()=>{
   const request=new Request('https://btc.example.test/api/market/stream/');
   const result=await handleTradeFallback(request,true,async (url,options)=>{

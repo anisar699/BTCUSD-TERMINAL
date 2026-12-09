@@ -1,9 +1,13 @@
 import {frames,parseBar} from './market.js';
 
-export function subscription(frame){
+export function ohlcSubscription(frame,method='subscribe'){
   if(!Object.hasOwn(frames,frame))throw Error('Unsupported timeframe');
+  return {method,params:{channel:'ohlc',symbol:['BTC/USD'],interval:frames[frame],...(method==='subscribe'?{snapshot:true}:{})}};
+}
+
+export function subscription(frame){
   return [{method:'subscribe',params:{channel:'ticker',symbol:['BTC/USD'],event_trigger:'bbo',snapshot:true}},
-    {method:'subscribe',params:{channel:'ohlc',symbol:['BTC/USD'],interval:frames[frame],snapshot:true}},
+    ohlcSubscription(frame),
     {method:'subscribe',params:{channel:'trade',symbol:['BTC/USD'],snapshot:false}}];
 }
 export function normalizeStream(event,frame,now=Date.now()){

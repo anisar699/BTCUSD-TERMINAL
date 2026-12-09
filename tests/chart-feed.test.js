@@ -48,3 +48,47 @@ test('Market recovers after a failed config request and exposes a later candle f
   assert.equal(views.at(-1).error,false);
   assert.equal(views.at(-1).bars[0].close,bar.close);
 });
+
+test('a real socket message promotes a polled trade without duplicate alerts, and timeframe changes keep the socket',async t=>{
+  const sockets=[], events=[], views=[];
+  class Socket {
+    constructor(){this.readyState=1;this.messages=[];sockets.push(this);}
+    send(raw){this.messages.push(JSON.parse(raw));}
+    close(){this.readyState=3;}
+    emit(msg){this.onmessage({data:JSON.stringify(msg)});}
+  }
+  const globals={document:new EventTarget(),window:new EventTarget(),WebSocket:Socket,EventSource:undefined,
+    requestAnimationFrame:fn=>{queueMicrotask(fn);return 1;},cancelAnimationFrame:()=>{}};
+  for(const [name,value] of Object.entries(globals)){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+    t.after(()=>previous?Object.defineProperty(globalThis,name,previous):delete globalThis[name]);
+  }
+  t.mock.timers.enable({apis:['setTimeout','setInterval']});
+  const now=Date.now();
+  const trade={symbol:'BTC/USD',price:50100,qty:0.1,trade_id:5,timestamp:new Date(now).toISOString()};
+  const batch={channel:'trade',type:'update',data:[trade]};
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.startsWith('/api/config'))return Response.json({liveEnabled:true,serverTime:now});
+    if(url==='/api/market/trades')return Response.json(batch);
+    const frame=new URL(url,'https://example.test').searchParams.get('frame');
+    const step=frame==='15m'?900:60, time=Math.floor(now/1000/step)*step;
+    return Response.json({frame,source:'Kraken Spot',pair:'BTC/USD',checkedAt:now,last:50000,
+      bars:[{time,open:50000,high:50010,low:49990,close:50000,volume:10,final:false}]});
+  });
+  const feed=createKrakenChartFeed({onAccess:()=>{},onTrade:trade=>events.push(trade),onView:state=>views.push(state),monitorBackground:()=>false});
+  feed.select('15m');
+  await turn();
+  assert.equal(views.at(-1).view.state,'Snapshot');
+  sockets[0].onopen();
+  sockets[0].emit(batch);
+  await turn();
+  assert.equal(views.at(-1).view.state,'Live');
+  assert.equal(events.length,1);
+  feed.select('1m');
+  await turn();
+  assert.equal(sockets.length,1);
+  assert.deepEqual(sockets[0].messages.slice(-2).map(x=>[x.method,x.params.interval]),[['unsubscribe',15],['subscribe',1]]);
+  assert.equal(views.at(-1).view.state,'Live');
+  assert.equal(views.at(-1).bars.at(-1).close,50100);
+});

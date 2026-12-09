@@ -1,4 +1,4 @@
-import {normalizeStream, subscription} from '../src/kraken-stream.js';
+import {normalizeStream, ohlcSubscription, subscription} from '../src/kraken-stream.js';
 import {marketDisplay, requestJsonWithDeadline, wsFreshMs} from '../src/market-display.js';
 import {readTradeBatch, accumulateTrades, displayTradeBars, isFreshTrade} from '../src/kraken-trades.js';
 
@@ -47,6 +47,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     if (!relay) return;
     const previous = relay;
     relay = null;
+    if (quote?.transport === 'relay') quote = undefined;
     previous.close();
   }
 
@@ -54,11 +55,20 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     const time = now(), batch = readTradeBatch(message, time);
     if (!batch.length) return;
     const next = accumulateTrades(tradeState, batch, frame, time);
-    if (!next.accepted.length) return;
-    tradeState = next;
-    for (const trade of next.accepted) {
-      quote = {last:trade.price, at:trade.at, executionAt:trade.time, tradeId:trade.id, channel:'trade', transport};
-      onTrade(quote);
+    if (!next.accepted.length) {
+      const latest = batch.at(-1), rank = {poll:0,relay:1,direct:2};
+      const last = tradeState?.last;
+      if ((quote && rank[transport] <= rank[quote.transport]) || latest.id !== last?.id ||
+          latest.time !== last.time || latest.price !== last.price) return;
+      // The same actual trade can arrive via the stream after a poll. Promote its source without firing alerts again.
+      quote = {last:latest.price,at:time,executionAt:latest.time,tradeId:latest.id,channel:'trade',transport};
+      tradeState = {...tradeState,last:latest};
+    } else {
+      tradeState = next;
+      for (const trade of next.accepted) {
+        quote = {last:trade.price, at:trade.at, executionAt:trade.time, tradeId:trade.id, channel:'trade', transport};
+        onTrade(quote);
+      }
     }
     if (streamingTrades(time)) {
       if (transport === 'direct') { retries = 0; closeRelay(); }
@@ -67,17 +77,17 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     scheduleUpdate();
   }
 
-  function connect(expected = tag) {
-    if (preferRelay || !ready() || socket || expected !== tag || !globalThis.WebSocket) return;
+  function connect() {
+    if (preferRelay || !ready() || socket || reconnect || !globalThis.WebSocket) return;
     let ws;
     try { ws = new WebSocket('wss://ws.kraken.com/v2'); } catch { return; }
     socket = ws;
     ws.onopen = () => {
-      if (socket !== ws || expected !== tag) return;
+      if (socket !== ws) return;
       for (const message of subscription(frame)) ws.send(JSON.stringify(message));
     };
     ws.onmessage = (event) => {
-      if (socket !== ws || expected !== tag || !ready()) return;
+      if (socket !== ws || !ready()) return;
       try {
         const message = JSON.parse(event.data);
         if (message.channel === 'trade') { consume(message, 'direct'); return; }
@@ -93,27 +103,29 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
       } catch {}
     };
     ws.onclose = () => {
-      if (socket !== ws || expected !== tag) return;
+      if (socket !== ws) return;
       socket = ohlc = book = null;
+      if (quote?.transport === 'direct') quote = undefined;
       scheduleUpdate();
       fallback();
-      if (ready()) reconnect = setTimeout(() => connect(expected), Math.min(30_000, 1000 * 2 ** Math.min(retries++,5)) + Math.random() * 350);
+      if (ready()) reconnect = setTimeout(() => { reconnect = null; connect(); }, Math.min(30_000, 5000 * 2 ** Math.min(retries++,3)) + Math.random() * 350);
     };
   }
 
-  function connectRelay(time, expected) {
+  function connectRelay(time) {
     if (relay || !globalThis.EventSource) return;
     lastRelayAttempt = time;
     let source;
     try { source = new EventSource('/api/market/stream'); } catch { return; }
     relay = source;
     source.onmessage = (event) => {
-      if (relay !== source || expected !== tag || !ready()) return;
+      if (relay !== source || !ready()) return;
       try { consume(JSON.parse(event.data), 'relay'); } catch {}
     };
-    source.addEventListener('relay-unavailable', () => {
+    source.addEventListener('relay-unavailable', event => {
       if (relay !== source) return;
-      lastRelayAttempt = now() + 105_000;
+      const delay = Number(event.data);
+      lastRelayAttempt = now() + (Number.isFinite(delay) && delay >= 120_000 ? Math.min(delay, 3_600_000) : 120_000) - 15_000;
       closeRelay();
     });
     source.onerror = () => {
@@ -128,7 +140,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     const time = now(), expected = tag;
     started ||= time;
     if (streamingTrades(time)) return;
-    if ((preferRelay || time - started >= 4000) && time - lastRelayAttempt > 15_000) connectRelay(time, expected);
+    if ((preferRelay || time - started >= 4000) && time - lastRelayAttempt > 15_000) connectRelay(time);
     if (poll || time - lastPoll < 2000) return;
     lastPoll = time;
     const controller = new AbortController();
@@ -156,16 +168,22 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     }
   }
 
-  function disconnect() {
+  function cancelFrameRequests() {
     tag++;
     request?.abort(); poll?.abort(); request = poll = null;
+  }
+
+  function disconnect() {
+    cancelFrameRequests();
     closeRelay();
     const previous = socket;
     socket = ohlc = book = null;
+    quote = undefined;
     previous?.close();
     clearTimeout(reconnect);
+    reconnect = null;
     if (paint) cancelAnimationFrame(paint);
-    paint = retries = started = lastPoll = lastRelayAttempt = 0;
+    paint = retries = started = lastPoll = 0;
   }
 
   function resume() {
@@ -220,10 +238,18 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
 
   return {now, refresh:retry, select(next, cached) {
     if (frame === next) { void refresh(); return; }
-    disconnect();
+    const previous = frame;
+    cancelFrameRequests();
     frame = next;
     snapshot = cached;
-    tradeState = quote = undefined;
+    ohlc = null;
+    if (tradeState?.last) tradeState = accumulateTrades(undefined,[tradeState.last],frame,now());
+    if (previous && socket?.readyState === 1) {
+      try {
+        socket.send(JSON.stringify(ohlcSubscription(previous,'unsubscribe')));
+        socket.send(JSON.stringify(ohlcSubscription(frame)));
+      } catch { socket.close(); }
+    }
     error = enabled === false;
     update();
     resume();
