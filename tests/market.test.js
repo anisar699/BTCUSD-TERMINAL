@@ -58,7 +58,11 @@ test('API enforces production opt-in without contacting provider, and validates 
   let calls=0;
   const no=async()=>{calls++;throw Error('Unexpected');};
   assert.deepEqual(await (await handleMarket(http('/api/config'),false,no)).json(),{liveEnabled:false});
+  const config=await (await handleMarket(http('/api/config/?clock=1'),true,no)).json();
+  assert.equal(config.liveEnabled,true);
+  assert.ok(Number.isFinite(config.serverTime));
   assert.equal((await handleMarket(http('/api/market?frame=5m'),false,no)).status,403);
+  assert.equal((await handleMarket(http('/api/market/?frame=5m'),false,no)).status,403);
   assert.equal((await handleMarket(http('/api/market?frame=__proto__'),true,no)).status,400);
   assert.equal((await handleMarket(http('/api/market',{method:'POST'}),true,no)).status,405);
   assert.equal(calls,0);

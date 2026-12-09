@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f0c">
+  <link rel="icon" href="/btc.svg">
+  <link rel="stylesheet" href="/commercial.css">
+  <title>Guide · BTC/USD Terminal</title>
+</head>
+<body class="legal-page">
+<nav class="site-nav" aria-label="Main"><div class="wrap nav-wrap">
+  <a class="brand" href="/"><span class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="24" height="24"></span><span>BTC/USD Terminal</span></a>
+  <div class="right"><a class="btn sm" href="/terminal">Open chart</a><a class="btn sm" href="/help">Help</a></div>
+</div></nav>
+<main class="wrap prose">
+  <h1>How to use the terminal</h1>
+  <p class="lead">Follow Kraken BTC/USD Spot in Market. Use Demo / Replay to practise on synthetic candles or import your own recording.</p>
+  <div class="toc" aria-label="On this page">
+    <a href="#chart">Chart and Replay</a><a href="#recording">Recording format</a><a href="#overlays">Overlays</a><a href="#risk">Risk and validation</a>
+  </div>
+  <section id="chart">
+    <h2>Chart and Replay</h2>
+    <p>The Market price line follows the latest Kraken quote. Fresh trades update the price line and forming candle. Kraken OHLC supplies candle volume and confirms completed candles for market structure.</p>
+    <p>Use the View menu for presets and Layers to choose levels, structure, liquidity or indicators. Draw adds horizontal levels and measures price changes. Choose Replay to reveal closed candles one at a time or play forward.</p>
+    <p>Custom levels stay in your browser. In Replay, a watch checks whether the next revealed candle touches your mark.</p>
+  </section>
+  <section id="recording">
+    <h2>Recording format</h2>
+    <p>Import UTF-8 JSON with the pair <code>BTC/USD</code>, one supported timeframe and 5–2,000 closed OHLC bars. Timestamps are aligned UTC Unix seconds in increasing order. Files stay in your browser.</p>
+    <pre>{"pair":"BTC/USD","frame":"5m","bars":[
+  {"time":1767225600,"open":100000,"high":100050,
+   "low":99950,"close":100020,"volume":1,"final":true}
+]}</pre>
+    <p>The example shows one row. A usable file needs at least five. Candles marked open and candles that have not yet closed are rejected.</p>
+  </section>
+  <section id="overlays">
+    <h2>What the overlays mean</h2>
+    <ul>
+      <li>A close through a confirmed swing is BOS, or CHoCH when it reverses the established direction.</li>
+      <li>A sweep crosses a confirmed swing with its wick and closes back inside.</li>
+      <li>Fair value gaps and order blocks are inferred from candles.</li>
+      <li>Previous day and week levels require complete UTC coverage. Weeks start Monday.</li>
+    </ul>
+  </section>
+  <section id="risk">
+    <h2>Risk and validation</h2>
+    <p><strong>Setups are Unvalidated.</strong> The terminal is for research. The position calculator estimates size from your inputs. Actual losses can exceed these estimates due to gaps, slippage and costs.</p>
+    <p>Live indicates fresh streamed trades. Snapshot indicates recent trade polling or a REST ticker. Stale indicates the terminal has no fresh quote. During outages, the Market chart keeps its Kraken source. The separate demo uses practice or imported candles.</p>
+  </section>
+</main>
+<footer class="footer"><div class="wrap"><a href="/help">Help</a> · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a> · <a href="/legal#refunds">Refunds</a> · <a href="/legal#risk">Risk</a></div></footer>
+</body>
+</html>

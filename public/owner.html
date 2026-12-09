@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f0c">
+  <link rel="icon" href="/btc.svg">
+  <link rel="stylesheet" href="/commercial.css">
+  <title>Owner dashboard · BTC/USD Terminal</title>
+</head>
+<body class="admin-page">
+<main class="wrap">
+  <header class="admin-bar">
+    <span class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="24" height="24"></span>
+    <h1>BTC/USD Terminal<small>ADMIN</small></h1>
+    <nav class="actions" aria-label="Owner navigation"><a class="btn" href="/terminal">Open chart</a><a class="btn" href="/account">Account</a></nav>
+  </header>
+  <p id="owner-status" class="msg" role="status">Checking owner access…</p>
+  <div id="owner-content" hidden>
+    <section class="stats" aria-label="Account and support totals">
+      <div class="stat"><strong id="account-count">0</strong><span>Accounts shown</span></div>
+      <div class="stat"><strong id="ticket-count">0</strong><span>Open tickets shown</span></div>
+      <div class="stat"><strong id="payments-state">Off</strong><span>Checkout</span></div>
+    </section>
+    <div class="admin-grid">
+      <section class="card" id="payment-settings">
+        <h2>Payment receiving addresses</h2>
+        <p class="note">Use public receiving addresses reserved for BTC Terminal. Saving an address leaves the checkout setting in place.</p>
+        <form class="wallet-form" data-network="trc20">
+          <label><span>USDT on Tron · TRC20 address</span><input name="address" required maxlength="34" autocomplete="off"></label>
+          <label class="check"><input name="confirmSeparate" type="checkbox" required> This address is reserved for BTC Terminal.</label>
+          <button class="btn" type="submit">Save TRC20 address</button>
+        </form>
+        <form class="wallet-form" data-network="bep20">
+          <label><span>USDT on BNB Smart Chain · BEP20 address</span><input name="address" required maxlength="42" autocomplete="off"></label>
+          <label class="check"><input name="confirmSeparate" type="checkbox" required> This address is reserved for BTC Terminal.</label>
+          <button class="btn" type="submit">Save BEP20 address</button>
+        </form>
+        <p id="wallet-status" class="note" role="status"></p>
+      </section>
+      <section class="card">
+        <h2>Accounts</h2>
+        <label><span>Search account ID</span><input type="search" id="owner-search" placeholder="Search account ID"></label>
+        <div class="table-wrap">
+          <table><thead><tr><th scope="col">Account</th><th scope="col">Access</th><th scope="col">Actions</th></tr></thead><tbody id="owner-accounts"></tbody></table>
+        </div>
+      </section>
+    </div>
+    <section class="card"><h2>Support inbox</h2><div id="owner-tickets"></div></section>
+    <section class="card"><h2>Backup and research</h2><div class="actions"><a class="btn gold" href="/api/owner/export.csv">Export access CSV</a><a class="btn" href="/research">Backtest research</a></div></section>
+    <section class="card"><h2>Recent owner actions</h2><ul id="owner-events" class="plain"></ul></section>
+  </div>
+</main>
+<script type="module" src="/commercial-ui.js"></script>
+</body>
+</html>

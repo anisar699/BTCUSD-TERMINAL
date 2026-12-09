@@ -1,5 +1,5 @@
 export const pair = 'BTC/USD';
-export const frames = Object.freeze({'5m':5,'15m':15,'1h':60,'4h':240,'1D':1440});
+export const frames = Object.freeze({'1m':1,'5m':5,'15m':15,'30m':30,'1h':60,'4h':240,'1D':1440});
 export const staleAfter = 45_000;
 
 export function parseBar(values, step) {
@@ -48,6 +48,13 @@ function makeDemoBase() {
 export function demoBars(frame) {
   if (!Object.hasOwn(frames,frame)) throw Error('Unsupported timeframe');
   demoBase??=makeDemoBase();
+  if(frame==='1m'){
+    return demoBase.slice(-32).flatMap(b=>Array.from({length:5},(_,i)=>{
+      const open=b.open+(b.close-b.open)*i/5, close=i===4?b.close:b.open+(b.close-b.open)*(i+1)/5;
+      return {time:b.time+i*60,open,close,high:i===1?b.high:Math.max(open,close),
+        low:i===3?b.low:Math.min(open,close),volume:b.volume/5,final:true};
+    }));
+  }
   const count=frames[frame]/5, offset=demoBase.length-160*count;
   return Array.from({length:160},(_,i)=>{
     const first=offset+i*count;

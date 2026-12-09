@@ -1,0 +1,2 @@
+:root{color-scheme:dark;background:#101216;color:#eef0f6;font:16px/1.65 system-ui,sans-serif}
+main{width:min(720px,calc(100% - 32px));margin:32px auto 64px}a{color:#ffb345}.label{margin-top:42px;font-size:.8rem;letter-spacing:.13em;color:#ffb345}h1{font-size:clamp(2rem,7vw,3rem);line-height:1.04;margin:.25em 0}h2{font-size:1.18rem;margin-top:1.75rem}p,li{color:#c4cbd7}pre{overflow:auto;padding:12px;background:#191e26;border:1px solid #2b313b;border-radius:8px;font-size:.88rem}li+li{margin-top:.45rem}

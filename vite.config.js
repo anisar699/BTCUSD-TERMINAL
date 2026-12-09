@@ -2,6 +2,7 @@ import {defineConfig} from 'vite';
 import {handleMarket} from './src/api.js';
 
 export default defineConfig({
+  build:{rollupOptions:{input:{terminal:'index.html',research:'research.html'}}},
   plugins:[{
     name:'btc-preview-api',
     configureServer(server) {

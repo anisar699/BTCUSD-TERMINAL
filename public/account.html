@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f0c">
+  <link rel="icon" href="/btc.svg">
+  <link rel="stylesheet" href="/commercial.css">
+  <title>Sign in · BTC/USD Terminal</title>
+</head>
+<body class="identity">
+<main>
+  <a class="brand" href="/">
+    <span class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="24" height="24"></span>
+    <div><h1>BTC/USD Terminal</h1><p>Bitcoin spot chart and analysis</p></div>
+  </a>
+  <section class="card" id="account-panel" aria-labelledby="account-title">
+    <h2 id="account-title">Sign in</h2>
+    <p class="lead">Sign in to view your account access and support tickets.</p>
+    <p class="msg" id="account-detail" role="status">Checking your account…</p>
+    <p class="note" id="account-state"></p>
+    <form id="trial-form" hidden>
+      <label class="check"><input type="checkbox" required> Start the one-time 24-hour trial now.</label>
+      <button class="btn gold block" type="submit">Start my free trial</button>
+    </form>
+    <div class="actions">
+      <a class="btn gold block" href="/signin-with-chatgpt?return_to=%2Faccount" target="_top" id="sign-in" hidden>Sign in with ChatGPT</a>
+      <a class="btn block" href="/terminal">Open chart</a>
+      <a class="btn block" href="/admin" id="owner-link" hidden>Owner dashboard</a>
+    </div>
+  </section>
+  <section class="card" id="device-panel" aria-labelledby="device-title" hidden>
+    <h2 id="device-title">Active device</h2>
+    <p class="lead" id="device-status" role="status">Checking this browser…</p>
+    <button class="btn block" type="button" id="device-button" hidden>Activate this browser</button>
+    <p class="note">Device switching applies to protected checkout actions.</p>
+  </section>
+  <p class="foot"><a href="/trial">Start free trial</a> · <a href="/plans">Plans</a> · <a href="/help">Help</a></p>
+</main>
+<script type="module" src="/commercial-ui.js"></script>
+</body>
+</html>

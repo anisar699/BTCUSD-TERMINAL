@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f0c">
+  <link rel="icon" href="/btc.svg">
+  <link rel="stylesheet" href="/commercial.css">
+  <title>Checkout · BTC/USD Terminal</title>
+</head>
+<body class="checkout-page">
+<nav class="site-nav" aria-label="Main"><div class="wrap nav-wrap">
+  <a class="brand" href="/"><span class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="24" height="24"></span><span>BTC/USD Terminal</span></a>
+  <div class="right"><a class="btn sm" href="/plans">Plans</a><a class="btn sm" href="/account">Account</a></div>
+</div></nav>
+<main class="wrap">
+  <h1>Checkout</h1>
+  <section class="card" aria-labelledby="checkout-title">
+    <h2 id="checkout-title">BTC Terminal payments</h2>
+    <p id="checkout-status" class="msg" role="status">Checking checkout availability…</p>
+    <div id="checkout-controls" hidden>
+      <form id="create-order">
+        <label><span>Plan</span><select id="order-plan" name="plan" required></select></label>
+        <label><span>Network</span><select name="network" id="order-network" required></select></label>
+        <label class="check"><input type="checkbox" required> I will check the exact USDT amount and network before sending.</label>
+        <button type="submit" class="btn gold block">Create order</button>
+      </form>
+    </div>
+    <div class="actions"><a class="btn" href="/plans">Return to plans</a><a class="btn" href="/help">Payment support</a></div>
+  </section>
+  <section class="card" id="payment-orders" hidden><h2>Your orders</h2><div id="checkout-orders"></div></section>
+</main>
+<footer class="footer"><div class="wrap"><a href="/help">Help</a> · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a> · <a href="/legal#refunds">Refunds</a> · <a href="/legal#risk">Risk</a></div></footer>
+<script type="module" src="/commercial-ui.js"></script>
+</body>
+</html>

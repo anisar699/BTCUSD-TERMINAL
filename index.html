@@ -2,71 +2,226 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101216">
-  <meta name="description" content="An independent BTC/USD spot chart and market analysis terminal.">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f0c">
+  <meta name="description" content="Kraken BTC/USD spot chart with market structure, multi-timeframe indicators and replay.">
+  <link rel="icon" href="/btc.svg" type="image/svg+xml">
   <title>BTC/USD Terminal</title>
 </head>
 <body>
-  <header class="top">
-    <div class="identity"><span class="icon" aria-hidden="true">₿</span><strong>BTC/USD <span>Terminal</span></strong><span class="tag spot">Spot</span></div>
-    <nav class="seg mode" aria-label="Data source">
-      <button id="live" type="button" aria-pressed="false" disabled>Kraken</button>
-      <button id="demo" type="button" aria-pressed="true">Demo</button>
-    </nav>
-  </header>
-  <main>
-    <div class="market">
+<div class="term">
+  <header class="hdr">
+    <div class="inst">
+      <div class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="27" height="27"></div>
       <div>
-        <p class="eyebrow">BITCOIN / US DOLLAR</p>
-        <h1>BTC/USD <span id="quote" class="quote">—</span></h1>
-        <div class="source"><span id="status" class="pill" data-mode="demo">Demo</span><span id="source">Synthetic demo · Not market data</span></div>
-      </div>
-      <div class="stats" aria-label="Market statistics">
-        <div><span>UTC day</span><strong id="change">—</strong></div>
-        <div><span>Bid / Ask</span><strong id="spread">—</strong></div>
+        <div class="sym">BTC/USD</div>
+        <div class="nm">Bitcoin / U.S. Dollar · <span id="srcNote">Kraken Spot</span></div>
       </div>
     </div>
-    <div id="workspace" class="workspace">
-      <section class="chart-card" aria-label="BTC/USD chart">
-        <div class="toolbar">
-          <div id="frames" class="seg" aria-label="Timeframe">
-            <button data-frame="5m" aria-pressed="false">5m</button>
-            <button data-frame="15m" aria-pressed="false">15m</button>
-            <button data-frame="1h" aria-pressed="true">1H</button>
-            <button data-frame="4h" aria-pressed="false">4H</button>
-            <button data-frame="1D" aria-pressed="false">1D</button>
-          </div>
-          <div class="tools">
-            <div class="seg" aria-label="Chart preset"><button id="clean" aria-pressed="true">Clean</button><button id="standard" aria-pressed="false">Standard</button></div>
-            <button id="panel-toggle" class="outline" aria-expanded="false" aria-controls="panel">Levels</button>
-            <button id="expand" class="outline" aria-pressed="false" aria-label="Expand chart" title="Expand chart">⛶</button>
-          </div>
-        </div>
-        <div class="chart-body">
-          <div id="chart" aria-label="Candlestick chart. The latest candle values are available below."></div>
-          <p id="chart-message" class="chart-message" hidden></p>
-        </div>
-        <div class="chart-footer"><span id="candle" aria-label="Candle OHLC"></span><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Charts by TradingView</a></div>
-      </section>
-      <aside id="panel" class="panel" aria-label="Levels and price watch" hidden>
-        <div class="panel-head"><span class="eyebrow">STRUCTURE</span><button id="panel-close" class="outline" aria-label="Close levels">×</button></div>
-        <h2>Estimated levels</h2><p>Confirmed swing pivots from this timeframe. Not liquidation data.</p>
-        <ul id="levels"></ul>
-        <hr>
-        <h2>Price watch</h2><p>Crossing detection while the Kraken tab is open. No background notifications.</p>
-        <form id="watch-form"><label for="watch-price">Target price (USD)</label><div><input id="watch-price" type="number" min="0.01" step="0.01" placeholder="100000.00" required><button class="outline" type="submit">Set</button></div></form>
-        <p id="watch-state" role="status"></p>
-        <hr>
-        <h2>Demo recording</h2><p>Import a BTC/USD candle file. It stays in your browser.</p>
-        <label for="import-candles" class="outline import">Import JSON</label>
-        <input id="import-candles" class="sr-only" type="file" accept=".json,application/json">
-        <button id="clear-recording" class="outline" hidden>Clear recording</button>
-        <p id="import-state" role="status"></p>
-      </aside>
+    <div class="quote">
+      <div class="qline"><span class="price" id="price">—</span><span class="chg" id="chg"></span></div>
+      <span class="status" id="status" data-s="connecting"><span class="dot"></span><span id="statusText">Connecting</span><span class="age" id="age"></span></span>
     </div>
-    <footer><span id="feed-note" role="status">Synthetic candles for exploring the interface. No live or historical market data in this mode.</span><span>USD · UTC</span></footer>
+    <dl class="qstats">
+      <div><dt>Bid</dt><dd id="bid">—</dd></div>
+      <div><dt>Ask</dt><dd id="ask">—</dd></div>
+      <div><dt>Spread</dt><dd id="spr">—</dd></div>
+      <div class="range"><dt>UTC day range</dt><dd><span id="dl">—</span><span class="rbar" aria-hidden="true"><i id="rmark"></i></span><span id="dh">—</span></dd></div>
+      <div><dt>ATR 14</dt><dd id="atrv">—</dd></div>
+    </dl>
+    <button class="ghost icon theme-btn" id="theme" type="button" aria-label="Colour theme"></button>
+  </header>
+
+  <nav class="tools" aria-label="Chart controls">
+    <div class="seg" id="tfs" role="group" aria-label="Timeframe"></div>
+    <span class="sep"></span>
+    <div id="menus"></div>
+    <span class="sep"></span>
+    <div class="row2">
+    <button class="menu-btn boxed view-btn" id="viewBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="vk">View</span><span class="vn" id="viewName">Custom</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+    <button class="menu-btn boxed narrow-only" id="layersBtn" type="button" aria-haspopup="dialog" aria-expanded="false">Layers <span class="count"></span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+    <button class="menu-btn boxed narrow-only" id="drawBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><span id="drawName">Draw</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+    <span class="sep"></span>
+    <div class="seg" id="draw" role="group" aria-label="Drawing tools">
+      <button type="button" id="tLevel" aria-pressed="false" title="Horizontal level (H)"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 6h10M3 3.5h0M9 8.5h0"/></svg><span class="bt">Level</span></button>
+      <button type="button" id="tMeasure" aria-pressed="false" title="Measure (M, or hold Shift and drag)"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 10L10 2M2 6v4h4M10 6V2H6"/></svg><span class="bt">Measure</span></button>
+      <button type="button" id="tClear" title="Remove your levels and measurement"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 3.5h7M4.5 3.5V2h3v1.5M3.5 3.5l.5 7h4l.5-7"/></svg><span class="bt">Clear</span></button>
+    </div>
+    <button class="ghost push" id="full" type="button" aria-pressed="false" title="Full view (F)"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4.5 1H1v3.5M7.5 1H11v3.5M11 7.5V11H7.5M1 7.5V11h3.5"/></svg><span id="fullLabel">Full view</span></button>
+    <button class="ghost icon" id="fit" type="button" title="Reset view (R)" aria-label="Reset view"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.1 7.4a4.2 4.2 0 1 0 .9-4.3L1.5 4.6"/><path d="M1.5 1.6v3h3"/></svg><span class="sr">Reset view</span></button>
+    </div>
+  </nav>
+
+  <div class="notices">
+    <div class="notice" id="banner" role="status" hidden></div>
+    <p id="marketAccess" role="status" hidden>Market data is unavailable for this session. <a href="/account">Account</a> · <a href="/demo">Open Demo / Replay</a></p>
+    <div id="demoTools" hidden>
+      <div class="seg"><button type="button" id="replayToggle" aria-pressed="false">Replay</button><label class="ghost" for="btcRecording">Import recording</label>
+        <input id="btcRecording" class="sr" type="file" accept=".json,application/json"><button type="button" id="clearRecording" hidden>Clear recording</button>
+        <span id="recordingState" role="status"></span></div>
+      <div id="replayControls" hidden><button type="button" class="ghost" id="replayPlay">Play</button>
+        <button type="button" class="ghost" id="replayPrevious" aria-label="Previous candle">−1</button>
+        <button type="button" class="ghost" id="replayNext" aria-label="Next candle">+1</button>
+        <label for="replaySpeed">Speed</label><select id="replaySpeed"><option value="1200">1×</option><option value="600">2×</option><option value="300">4×</option></select>
+        <input type="range" id="replaySlider" min="0" aria-label="Replay candle" aria-describedby="replayPosition"><output id="replayPosition"></output>
+      </div>
+    </div>
+  </div>
+
+  <main class="work">
+    <section class="chart-wrap" aria-label="BTC/USD chart. Arrow keys pan, plus and minus zoom, Shift with an arrow steps through candles, Escape clears." tabindex="0">
+      <div id="chart"></div>
+      <div class="legend"><div id="legend"></div><div class="hud" id="hud" hidden></div></div>
+      <div class="cd" id="cd" hidden></div>
+      <div class="loading" id="loading"><div class="bar"></div><span id="loadingText">Connecting to Kraken…</span><button class="ghost" id="retryFeed" type="button" hidden>Try again</button></div>
+    </section>
+
+    <aside class="side" aria-label="Analysis">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-overview" data-pane="overview" type="button">Overview</button>
+        <button class="tab" role="tab" id="tab-levels" data-pane="levels" type="button">Levels</button>
+        <button class="tab" role="tab" id="tab-liquidity" data-pane="liquidity" type="button">Liquidity</button>
+        <button class="tab" role="tab" id="tab-setups" data-pane="setups" type="button">Setups</button>
+      </div>
+      <div class="panes">
+        <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview">
+          <section class="sec">
+            <h2><span class="lbl">Technical score</span><span class="hint" id="sumTf">15m</span></h2>
+            <div class="gauge-row">
+              <svg class="gauge" id="gauge" viewBox="0 0 180 104" role="img" aria-label="Rating gauge"></svg>
+              <div>
+                <div class="verdict" id="verdict">—</div>
+                <div class="counts"><span class="pos">Buy <b id="cb">0</b></span><span>Neutral <b id="cn">0</b></span><span class="neg">Sell <b id="cs">0</b></span></div>
+                <div class="votes" id="votes"></div>
+              </div>
+            </div>
+            <div class="sigs" id="sigs"></div>
+            <p class="caption">The score: moving-average and oscillator votes are averaged per group, then the two groups are averaged, as in TradingView's Technical Ratings. Above +0.1 is Buy, above +0.5 Strong Buy. A summary of the indicators, not a probability.</p>
+          </section>
+          <section class="sec">
+            <h2><span class="lbl">Multi-timeframe</span><span class="hint">EMA trend · RSI · MACD</span></h2>
+            <div class="tbl-wrap"><table id="mtf"><thead><tr><th>TF</th><th>Trend</th><th class="r">RSI</th><th class="r">MACD</th><th class="r">Rating</th></tr></thead><tbody></tbody></table></div>
+          </section>
+        </div>
+        <div class="pane" id="pane-levels" role="tabpanel" aria-labelledby="tab-levels">
+          <section class="sec">
+            <h2><span class="lbl">Key levels</span><span class="hint">distance from price</span></h2>
+            <div class="ladder" id="ladder"></div>
+            <p class="caption">Support and resistance cluster the swing highs and lows of each timeframe (the chart's own, and the nearest one each side of every other timeframe); ×n counts separate tests from the side the zone now faces. Confluence is where 15m, 1H and 4H zones overlap. Pivots are TradingView "Traditional" (R3 = H + 2(P − L)), daily up to 15m, weekly up to 4H, monthly on 1D, from the last completed period. "Untaken" means no later candle reached the level. The Asia range is 00:00–06:00 UTC. Distances are in dollars and in multiples of the chart's ATR 14.</p>
+          </section>
+          <section class="sec">
+            <details class="sa-more"><summary>Custom levels</summary>
+              <form class="sa-set" id="customLevel">
+                <label>Price (USD)<input name="price" type="number" min="0.01" step="0.01" required></label>
+                <label>Label<input name="label" type="text" maxlength="24"></label>
+                <label class="ck full" id="levelWatch"><input name="watch" type="checkbox"> Watch in replay</label>
+                <button type="submit" class="ghost">Add level</button>
+              </form>
+              <ul class="custom-levels" id="customLevels"></ul>
+            </details>
+          </section>
+          <section class="sec" aria-labelledby="srTitle">
+            <h2><span class="lbl" id="srTitle">S/R by timeframe</span><span class="hint">nearest 2 each side</span></h2>
+            <div class="tbl-wrap"><table class="srtf" id="srTf"><thead><tr><th>TF</th><th class="r">Support</th><th class="r">Resistance</th></tr></thead><tbody></tbody></table></div>
+            <p class="caption">Each timeframe's own zones from its closed candles: swing highs and lows within half an ATR clustered, kept while price respects them; ×n counts separate tests. The small figure is the distance from price in dollars. Tap a level to be alerted when price reaches it.</p>
+          </section>
+          <section class="sec alerts" aria-labelledby="alertsTitle">
+            <h2><span class="lbl" id="alertsTitle">Alerts</span><span class="hint">while this page is open</span></h2>
+            <div class="opts">
+              <button type="button" class="ghost" id="alBos" aria-pressed="false">New BOS / CHoCH</button>
+              <button type="button" class="ghost" id="alSweep" aria-pressed="false">New sweep</button>
+              <button type="button" class="ghost" id="alSound" aria-pressed="true">Sound</button>
+              <button type="button" class="ghost" id="alNotify" aria-pressed="false">Notify in background</button>
+            </div>
+            <div class="armed" id="alArmed"></div>
+            <div class="log" id="alLog"></div>
+            <p class="caption">Press the bell on a level above to be told when price reaches it. Structure and sweep alerts follow closed candles on the chart's timeframe. Alerts need this page open. Background delivery depends on your browser and notification settings.</p>
+          </section>
+        </div>
+        <div class="pane" id="pane-liquidity" role="tabpanel" aria-labelledby="tab-liquidity">
+          <section class="sec">
+            <h2><span class="lbl">Hypothetical leverage levels</span><span class="hint">scenario, not data</span></h2>
+            <div class="pockets" id="pockets"></div>
+            <p class="caption">A what-if, not observed positions: it assumes positions opened at the typical price of high-volume and swing bars with 10x / 25x / 50x / 100x leverage (weights 16 / 26 / 30 / 28%) and a 0.5% maintenance margin, and drops a level once price trades through it. The Kraken spot feed provides trades and candles. Turn on "Hypothetical leverage levels" to draw it.</p>
+          </section>
+          <section class="sec">
+            <h2><span class="lbl">Potential liquidity</span><span class="hint">untaken highs and lows</span></h2>
+            <div id="pools"></div>
+          </section>
+          <section class="sec">
+            <h2><span class="lbl">Sweeps</span><span class="hint">wick through a swing, close back · latest first</span></h2>
+            <div id="sweeps"></div>
+          </section>
+        </div>
+        <div class="pane" id="pane-setups" role="tabpanel" aria-labelledby="tab-setups">
+          <section class="sec" aria-labelledby="saTitle">
+            <div class="sa-head"><span class="lbl" id="saTitle">Setup analyzer</span>
+              <span class="seg sm" id="saMode" role="group" aria-label="Analyzer mode"><button type="button" data-m="scalp" aria-pressed="false">Scalp</button><button type="button" data-m="intraday" aria-pressed="false">Intraday</button></span></div>
+            <div class="sa-first" id="saFirst" hidden><b>Before you use setups:</b> setups are rule-based observations from past prices. They are not financial advice and not a guarantee. Check the Stats view before trusting any setup type. Prices are Kraken BTC/USD spot prices. Execution prices and spread can differ.<br><button type="button" class="ghost" id="saAck">I understand</button></div>
+            <div class="sa-state" id="saState" role="status"></div>
+            <div class="seg sm sa-views" id="saViews" role="group" aria-label="Setup views"><button type="button" data-v="active" aria-pressed="false">Active</button><button type="button" data-v="liq" aria-pressed="false">Liquidity</button><button type="button" data-v="hist" aria-pressed="false">History</button><button type="button" data-v="stats" aria-pressed="false">Stats</button></div>
+            <div id="saBody"></div>
+            <a class="linkbtn" href="/research">Owner research and backtests</a>
+          </section>
+          <section class="sec">
+            <details class="sa-more"><summary>Position size calculator</summary>
+              <form class="sa-set" id="positionSize">
+                <label>Balance (USD)<input name="balance" type="number" min="0.01" step="0.01" required></label>
+                <label>Risk (%)<input name="riskPercent" type="number" min="0.01" max="100" step="0.01" required></label>
+                <label>Entry (USD)<input name="entry" type="number" min="0.01" step="0.01" required></label>
+                <label>Stop (USD)<input name="stop" type="number" min="0.01" step="0.01" required></label>
+                <button type="submit" class="ghost">Calculate</button>
+                <output class="full" id="positionResult" role="status"></output>
+              </form>
+            </details>
+          </section>
+          <section class="sec">
+            <details class="sa-more" id="saMore"><summary>Risk, size and rules</summary>
+              <form class="sa-set" id="saSet" autocomplete="off">
+                <label>Balance (USD)<input type="number" name="balance" min="10" step="10"></label>
+                <label>Risk per trade (%)<input type="number" name="risk" min="0.05" max="5" step="0.05"></label>
+                <label>Contract (BTC per lot)<input type="number" name="contract" min="1" step="1"></label>
+                <label>Lot step<input type="number" name="lotStep" min="0.00001" step="0.00001"></label>
+                <label>Minimum lot<input type="number" name="minLot" min="0.00001" step="0.00001"></label>
+                <label>Broker offset ($)<input type="number" name="offset" step="0.01"></label>
+                <label>Assumed spread ($)<input type="number" name="spread" min="0" max="1000" step="0.01"></label>
+                <label>Max spread ($)<input type="number" name="maxSpread" min="0.01" max="1000" step="0.05"></label>
+                <label>Publish grade<select name="minGrade"><option value="A">A only</option><option value="B">B and A</option><option value="C">All (C too)</option></select></label>
+                <label>Entry<select name="entry"><option value="market">Market at confirmation</option><option value="limit">Limit (50% retrace / level)</option></select></label>
+                <label class="full">Partial close TP1 / TP2 / TP3 (%)<input type="text" name="split" inputmode="numeric" pattern="[0-9 /]+" style="font-family:var(--font-mono);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 6px"></label>
+                <label class="ck full"><input type="checkbox" name="be"> Move SL to breakeven after TP1</label>
+                <fieldset><legend>Setup types</legend>
+                  <label class="ck"><input type="checkbox" name="tA"> A Sweep Reversal</label>
+                  <label class="ck"><input type="checkbox" name="tB"> B Break &amp; Retest</label>
+                  <label class="ck"><input type="checkbox" name="tC"> C HTF Zone Reclaim</label>
+                  <label class="ck"><input type="checkbox" name="tD"> D FVG Retrace (experimental)</label>
+                </fieldset>
+                <fieldset><legend>Setup alerts (while this page is open)</legend>
+                  <label class="ck"><input type="checkbox" name="alScalp"> Scalp</label>
+                  <label class="ck"><input type="checkbox" name="alIntraday"> Intraday</label>
+                  <label class="ck"><input type="checkbox" name="round"> Round-number liquidity</label>
+                </fieldset>
+              </form>
+            </details>
+            <p class="caption" id="saDisc">Setups are rule-based observations from past prices. They are not financial advice and not a guarantee. Check the Stats view before trusting any setup type. Prices are Kraken BTC/USD spot prices. Execution prices and spread can differ.</p>
+          </section>
+        </div>
+      </div>
+    </aside>
   </main>
-  <script type="module" src="/web/app.js"></script>
+
+  <footer class="statusbar">
+    <span id="feedNote">Kraken BTC/USD Spot · BTC volume</span>
+    <label>Times in <select id="tz" aria-label="Time zone for chart times"><option value="local" id="tzLocal">Local</option><option value="UTC">UTC</option><option value="Asia/Karachi">PKT</option><option value="Europe/London">London</option><option value="America/New_York">New York</option></select></label>
+    <nav class="term-nav" aria-label="Terminal navigation"><a href="/terminal" id="marketLink">Market</a><a href="/demo" id="demoLink">Demo / Replay</a><a href="/account">Account</a><a href="/guide.html">Guide</a></nav>
+    <span class="end">Analysis aid, not financial advice · Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></span>
+  </footer>
+</div>
+<div class="pop" id="pop" role="dialog" aria-modal="false" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="sr" id="srLive" aria-live="polite"></div>
+<button class="handle" id="handle" type="button" aria-label="Show chart tools"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>Tools</button>
+
+<script type="module" src="/web/app.js"></script>
 </body>
 </html>

@@ -21,3 +21,6 @@ The included Worker config binds the Vite build under `dist`; it is not deployed
 Estimated levels are confirmed five-bar swing pivots. They are not a validated SMC signal engine, order-block map, or liquidation data. Full SMC integration, server-side alerts, commercial accounts/payments, backfill and the two-year holdout backtest remain later work. This prototype makes no performance claims.
 
 Candlestick rendering uses [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/). Kraken interfaces: [OHLC](https://docs.kraken.com/api-reference/market-data/get-ohlc-data) and [Ticker](https://docs.kraken.com/api-reference/market-data/get-ticker-information).
+
+## ChatGPT Sites preview
+This separate owner-only Site is a static preview derived from BTCUSD-TERMINAL commit 5a8aaebad1a1dd253d64116f2b94689b24f60778. Kraken and price watch are disabled here. The chart, swing levels, and local demo recording import work without a backend. The original GitHub repository and any Cloudflare projects are unchanged.

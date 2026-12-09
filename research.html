@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f0c">
+  <link rel="icon" href="/btc.svg">
+  <link rel="stylesheet" href="/commercial.css">
+  <title>Private research · BTC/USD Terminal</title>
+</head>
+<body>
+<nav class="site-nav" aria-label="Main"><div class="wrap nav-wrap">
+  <a class="brand" href="/"><span class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="24" height="24"></span><span>BTC/USD Terminal</span></a>
+  <div class="right"><a class="btn sm" href="/terminal">Open chart</a><a class="btn sm" href="/admin">Admin</a></div>
+</div></nav>
+<main class="wrap">
+  <h1>BTC/USD backtest</h1>
+  <p class="lead">Evaluate the confirmed swing-break rule on a closed-candle BTC/USD Spot archive. BTC setups are Unvalidated.</p>
+  <section class="card">
+    <h2>Run a private backtest</h2>
+    <form id="research-form"><label><span>Five-minute OHLC CSV</span><input name="history" type="file" accept=".csv,text/csv" required></label><p>Header: <code>time,open,high,low,close,volume</code> (volume optional). Time must be UTC Unix seconds. Use one BTC/USD Spot venue, no USDT or futures.</p><label><span>Typical round-trip cost per BTC (USD)</span><input name="cost1" type="number" step=".01" min=".01" max="5000" required></label><label><span>Wider round-trip cost per BTC (USD)</span><input name="cost2" type="number" step=".01" min=".01" max="5000" required></label><button class="btn gold" type="submit">Run private backtest</button></form>
+  </section>
+  <section class="card"><h2>Results</h2><p id="research-status" class="msg" role="status">Upload a BTC/USD archive to get results. The file stays in your browser.</p><div class="table-wrap"><table class="results"><thead><tr><th>Mode</th><th>Cost / BTC</th><th>Holdout trades</th><th>Mean R</th><th>Incomplete</th><th>Numerical rule</th></tr></thead><tbody id="research-results"></tbody></table></div></section>
+  <section class="card"><h2>Method</h2><p>Holdout is the last 30% by time. A confirmed swing must precede the break. Entry is at the next candle open; where a candle touches both stop and target, the stop is assumed first. Gap trades are excluded and disclosed. The numerical rule requires 730 days, 95% candle coverage, no incomplete trades and at least 200 holdout trades with positive mean R at both costs. This tool cannot authenticate a dataset or publish a validation badge.</p></section>
+</main>
+<footer class="footer"><div class="wrap"><a href="/help">Help</a> · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a> · <a href="/legal#refunds">Refunds</a> · <a href="/legal#risk">Risk</a></div></footer>
+<script type="module" src="/web/research.js"></script>
+</body>
+</html>

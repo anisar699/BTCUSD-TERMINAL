@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f0c">
+  <link rel="icon" href="/btc.svg">
+  <link rel="stylesheet" href="/commercial.css">
+  <title>Help &amp; Support · BTC/USD Terminal</title>
+</head>
+<body>
+<nav class="site-nav" aria-label="Main"><div class="wrap nav-wrap">
+  <a class="brand" href="/"><span class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="24" height="24"></span><span>BTC/USD Terminal</span></a>
+  <div class="right"><a class="btn sm" href="/terminal">Open chart</a><a class="btn sm" href="/login">Sign in</a></div>
+</div></nav>
+<main class="wrap">
+  <h1>Help &amp; Support</h1>
+  <p class="lead">Find answers about the terminal or send a support ticket.</p>
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+    <input id="help-search" type="search" aria-label="Search help topics" placeholder="Search answers">
+  </div>
+  <div class="quick">
+    <a href="/terminal"><b>Open the terminal</b><small>Kraken BTC/USD Spot market chart</small></a>
+    <a href="/demo"><b>Preview the Terminal</b><small>Practice candles and Replay</small></a>
+    <a href="#contact"><b>Contact support</b><small>Send a ticket to the Site owner</small></a>
+  </div>
+  <section class="answers" aria-labelledby="questions-title">
+    <h2 id="questions-title">Common questions</h2>
+    <div class="card" id="help-topics">
+      <div>
+        <h3>Getting started</h3>
+        <details><summary>Do I need an account to see the chart?</summary><p>The <a href="/terminal">Market chart</a> is public. Sign in with ChatGPT to manage your trial or open a support ticket.</p></details>
+        <details><summary>How does the trial work?</summary><p>You can start one <a href="/trial">24-hour trial</a> per account. Your account page shows the expiration time. The trial has no payment or automatic renewal.</p></details>
+      </div>
+      <div>
+        <h3>Using the terminal</h3>
+        <details><summary>Where do quotes and candles come from?</summary><p>The Market chart uses Kraken BTC/USD Spot. The status shows Live, Snapshot or Stale. Kraken OHLC confirms completed candles.</p></details>
+        <details><summary>How do I import a recording or use Replay?</summary><p>Open <a href="/demo">Demo / Replay</a>. Use Replay to step through candles or import a BTC/USD recording. See the <a href="/guide.html#recording">recording format</a>.</p></details>
+        <details><summary>Can I use the terminal on mobile?</summary><p>Yes. The View, Layers and Draw menus group chart controls on smaller screens.</p></details>
+      </div>
+      <div>
+        <h3>Account and payments</h3>
+        <details><summary>Can I switch my active browser?</summary><p>Use <a href="/account">Account</a> to manage your active browser for protected checkout actions.</p></details>
+        <details><summary>Can I buy a plan?</summary><p>Checkout is disabled during public review. The live chart is available and the <a href="/plans">Plans page</a> lists prices for reference.</p></details>
+      </div>
+      <p class="note" id="help-no-results" role="status" hidden>No answers match that search.</p>
+    </div>
+  </section>
+  <section id="contact" aria-labelledby="contact-title">
+    <h2 id="contact-title">Contact support</h2>
+    <div class="card">
+      <p class="lead">Tickets go to the Site owner. Leave passwords, recovery phrases and other sensitive information out of your message.</p>
+      <p id="support-status" class="msg" role="status">Checking your account…</p>
+      <a class="btn gold" href="/signin-with-chatgpt?return_to=%2Fsupport" target="_top" id="support-sign-in" hidden>Sign in with ChatGPT</a>
+      <form id="support-form" method="post" hidden>
+        <label><span>Subject</span><input name="subject" required minlength="3" maxlength="100"></label>
+        <label><span>Message</span><textarea name="body" required minlength="10" maxlength="2000" rows="5"></textarea></label>
+        <button class="btn gold" type="submit">Send message</button>
+      </form>
+    </div>
+    <div class="card" id="my-ticket-panel" hidden>
+      <h3>Your tickets</h3>
+      <ul class="plain" id="my-tickets"></ul>
+    </div>
+  </section>
+</main>
+<footer class="footer"><div class="wrap"><a href="/help">Help</a> · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a> · <a href="/legal#refunds">Refunds</a> · <a href="/legal#risk">Risk</a></div></footer>
+<script type="module" src="/commercial-ui.js"></script>
+</body>
+</html>
