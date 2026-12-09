@@ -2714,11 +2714,11 @@ import './style.css';
     try {
       const snapshot = await getKrakenHistory(restFrames[tf], controller);
       if (controller.signal.aborted || tf === S.tf) return;
+      S.stale[tf] = snapshot.offlineSaved === true;
       if (snapshot.offlineSaved && snapshots.has(tf)) return;
       snapshots.set(tf, snapshot);
       S.bars[tf] = terminalBars(snapshot.bars);
       S.rev[tf] = (S.rev[tf] || 0) + 1;
-      S.stale[tf] = snapshot.offlineSaved === true;
       S.dirty = true;
       scheduleSide();
     } catch {
