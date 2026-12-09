@@ -76,6 +76,7 @@ test('Cloudflare serves its public pages and requires its own session for protec
   for(const path of ['/','/terminal','/demo','/login','/help','/plans','/pay']){
     const response=await f.request(path);
     assert.equal(response.status,200,path);
+    assert.equal(response.headers.get('x-btc-public-market'),null);
     assert.match(response.headers.get('content-security-policy'),/frame-src https:\/\/challenges\.cloudflare\.com/);
   }
   assert.equal(await (await f.request('/login')).text(),'/signin.html');
@@ -173,6 +174,8 @@ test('the free Worker preview can enable market data without enabling accounts o
   const f=fixture();
   Object.assign(f.env,{BTC_GUEST_PREVIEW:'true',ENABLE_KRAKEN_PREVIEW:'true',BTC_FREE_KRAKEN_PREVIEW:'true'});
   assert.equal((await (await f.request('/api/config')).json()).liveEnabled,true);
+  assert.equal((await f.request('/terminal?tf=1m')).headers.get('x-btc-public-market'),'true');
+  assert.equal((await f.request('/account')).headers.get('x-btc-public-market'),null);
   assert.equal((await (await f.request('/api/plans')).json()).marketData,'public');
   assert.equal((await f.request('/api/account')).status,401);
   assert.equal((await (await f.request('/api/payment')).json()).mode,'off');

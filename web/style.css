@@ -633,14 +633,14 @@ details.sa-more summary:hover { color: var(--fg); }
   .legend .ind { display: none; }
   /* the timeframes take the first row; the second is View, Layers and Draw, each a menu that opens downwards, with
      Full view and Reset view at its right end: nothing to scroll sideways */
-  .tools { flex-wrap: wrap; overflow: visible; gap: 6px; padding: 7px 10px; }
+  .tools { flex-wrap: wrap; overflow: visible; gap: 6px; padding: 7px 8px; }
   .tools .sep { display: none; }
   #menus, #draw { display: none; }
   .narrow-only { display: inline-flex; }
   .menu-btn { padding-inline: 7px; gap: 5px; min-width: 0; }
-  .row2 { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
+  .row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 3px; width: 100%; min-width: 0; }
   /* View names the view in use under a small label, and gives way first when the row is tight */
-  .row2 .view-btn { flex: 0 1 auto; display: inline-grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 5px; align-content: center; text-align: left; line-height: 1.15; }
+  .row2 .view-btn { flex: 0 1 auto; min-width: 66px; display: inline-grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 5px; align-content: center; text-align: left; line-height: 1.15; }
   .view-btn .vk { grid-area: 1 / 1; font-family: var(--font-display); font-weight: 600; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; }
   .view-btn .vn { grid-area: 2 / 1; }
   .view-btn svg { grid-area: 1 / 2 / 3 / 3; }
@@ -673,3 +673,21 @@ details.sa-more summary:hover { color: var(--fg); }
 .custom-levels { padding: 0; list-style: none; }
 .custom-levels li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
 .custom-levels li span { margin-right: auto; font-family: var(--font-mono); font-size: 12px; }
+
+.chart-account { display:flex; align-items:center; flex-wrap:wrap; gap:5px 9px; }
+.chart-account button, #chartInstall, #guideBtn { min-height:30px; padding:3px 7px; }
+.guide-target { outline:2px solid var(--gold); outline-offset:-2px; }
+.chart-guide {
+  position:fixed; z-index:130; bottom:max(16px,env(safe-area-inset-bottom)); right:12px;
+  width:min(340px, calc(100vw - 24px)); padding:14px; color:var(--fg); background:var(--panel);
+  border:1px solid var(--line); border-radius:8px; box-shadow:0 12px 36px #0008;
+}
+.chart-guide h2 { font-size:1rem; margin:0 0 7px; color:var(--gold-soft); }
+.chart-guide p { margin:0 0 10px; line-height:1.45; }
+.chart-guide > div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.chart-guide button { min-height:40px; }
+.chart-brief { inset:0; margin:auto; height:fit-content; width:min(500px, calc(100vw - 24px)); }
+.chart-brief::backdrop { background:#0008; }
+.chart-brief textarea { width:100%; margin:0 0 12px; padding:8px; background:var(--chart); color:var(--fg); border:1px solid var(--line); font:inherit; }
+#regimeDetail { margin-top:5px; }
+#marketBrief .caption,#regimeCard .caption { margin-top:6px; }

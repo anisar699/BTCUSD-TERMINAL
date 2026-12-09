@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {closedPrefix} from '../src/chart-data.js';
+import {mergeOverlayLabels,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
+import {marketDisplay} from '../src/market-display.js';
+
+test('Smart adapts to screen size and timeframe while keeping the setup history preference',()=>{
+  assert.ok(smartLayers('1m',false,false).includes('fvg'));
+  assert.ok(!smartLayers('1m',true,false).includes('fvg'));
+  assert.ok(smartLayers('15m',false,false).includes('sess'));
+  assert.ok(!smartLayers('15m',true,false).includes('sess'));
+  for(const frame of ['1m','5m','15m','30m','1H','4H','1D']){
+    assert.deepEqual(smartLayers(frame,true,true),[...smartLayers(frame,true,false),'seth']);
+    assert.ok(smartLayers(frame,true,false).includes('piv'));
+  }
+});
+
+test('same-price label groups use the highest priority and preserve unique reasons',()=>{
+  const confluence={text:'Confluence',price:98.121,pr:1,key:'conf'};
+  const pivot={text:'PDH',price:98.12,pr:2,key:'piv:PDH:D'};
+  const support={text:'Support',price:98.124,pr:0,key:'sr:S'};
+  const distinct={text:'VAL',price:98.13,pr:2,key:'vp:VAL'};
+  const originals=[pivot,confluence,support,pivot,distinct];
+  const grouped=mergeOverlayLabels(originals);
+  assert.deepEqual(grouped.map(item=>item.text),['Support','VAL']);
+  assert.deepEqual(grouped[0].also.map(item=>item.text),['Confluence','PDH']);
+  assert.match(overlayMeaning(pivot.key),/previous complete UTC day/);
+  assert.match(overlayMeaning('sw:HL'),/confirmed swing low/);
+  assert.ok(!('also' in confluence));
+});
+
+test('a forming wick cannot fill a gap and closed bars retire it at the retest threshold',()=>{
+  const bull={dir:1,top:110,bot:100}, bear={...bull,dir:-1};
+  const bars=closedPrefix([{l:106,h:104,open:false},{l:90,h:120,open:true}]);
+  assert.deepEqual(trimFairValueGap(bull,bars,0,1),{...bull,top:106,top0:110,bot0:100,filled:0.4});
+  assert.deepEqual(trimFairValueGap(bear,bars,0,1),{...bear,bot:104,top0:110,bot0:100,filled:0.4});
+  assert.equal(trimFairValueGap(bull,[{l:102}],0,1),null);
+  assert.equal(trimFairValueGap(bear,[{h:110}],0,1),null);
+  assert.equal(trimFairValueGap(bull,bars,0,7),null);
+});
+
+test('saved Kraken candles and quote stay stale even immediately after disconnect',()=>{
+  const now=Date.UTC(2026,11,9,9,30), time=now/1000-60;
+  const snapshot={frame:'1m',checkedAt:now-1000,last:90000,bars:[{time}],offlineSaved:true};
+  const saved=marketDisplay({snapshot,now});
+  assert.equal(saved.state,'Stale');
+  assert.equal(saved.quote.fresh,false);
+  assert.equal(saved.historyFresh,false);
+  assert.equal(saved.candleKind,'delayed');
+  const trade={last:90001,at:now,executionAt:now-500,channel:'trade',transport:'direct'};
+  const reconnected=marketDisplay({snapshot,ticker:trade,tickerConnected:true,now});
+  assert.equal(reconnected.state,'Live');
+  assert.equal(reconnected.quote.last,trade.last);
+  assert.equal(reconnected.historyFresh,false);
+});

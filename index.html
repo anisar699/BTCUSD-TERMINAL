@@ -49,7 +49,8 @@
     </div>
     <button class="ghost push" id="full" type="button" aria-pressed="false" title="Full view (F)"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4.5 1H1v3.5M7.5 1H11v3.5M11 7.5V11H7.5M1 7.5V11h3.5"/></svg><span id="fullLabel">Full view</span></button>
     <button class="ghost icon" id="fit" type="button" title="Reset view (R)" aria-label="Reset view"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.1 7.4a4.2 4.2 0 1 0 .9-4.3L1.5 4.6"/><path d="M1.5 1.6v3h3"/></svg><span class="sr">Reset view</span></button>
-    </div>
+    <button class="ghost icon" id="shareBtn" type="button" title="Share chart" aria-label="Share chart"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 10V2m-3 3 3-3 3 3M3 8v5h10V8"/></svg></button>
+  </div>
   </nav>
 
   <div class="notices">
@@ -85,9 +86,18 @@
       </div>
       <div class="panes">
         <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview">
+          <section class="sec" id="marketBrief">
+            <h2><span class="lbl">Market brief</span><span class="hint" id="briefAsOf"></span></h2>
+            <p class="caption" id="briefSummary">Waiting for a closed candle.</p>
+            <p class="caption" id="briefLevels" hidden></p>
+          </section>
+          <section class="sec" id="regimeCard" hidden>
+            <h2><span class="lbl">Market regime</span><span class="hint" id="regimeFrame"></span></h2>
+            <p class="caption" id="regimeBrief"></p>
+            <p class="caption" id="regimeDetail"></p>
+          </section>
           <section class="sec">
             <h2><span class="lbl">Technical score</span><span class="hint" id="sumTf">15m</span></h2>
-            <p class="caption" id="regimeBrief"></p>
             <div class="gauge-row">
               <svg class="gauge" id="gauge" viewBox="0 0 180 104" role="img" aria-label="Rating gauge"></svg>
               <div>
@@ -162,7 +172,7 @@
             <div class="sa-state" id="saState" role="status"></div>
             <div class="seg sm sa-views" id="saViews" role="group" aria-label="Setup views"><button type="button" data-v="active" aria-pressed="false">Active</button><button type="button" data-v="liq" aria-pressed="false">Liquidity</button><button type="button" data-v="hist" aria-pressed="false">History</button><button type="button" data-v="stats" aria-pressed="false">Stats</button></div>
             <div id="saBody"></div>
-            <a class="linkbtn" href="/research">Owner research and backtests</a>
+            <a class="linkbtn" id="chartOwnerResearch" href="/research" hidden>Owner research and backtests</a>
           </section>
           <section class="sec">
             <details class="sa-more"><summary>Position size calculator</summary>
@@ -214,10 +224,31 @@
   <footer class="statusbar">
     <span id="feedNote">Kraken BTC/USD Spot · BTC volume</span>
     <label>Times in <select id="tz" aria-label="Time zone for chart times"><option value="local" id="tzLocal">Local</option><option value="UTC">UTC</option><option value="Asia/Karachi">PKT</option><option value="Europe/London">London</option><option value="America/New_York">New York</option></select></label>
+    <div class="chart-account" id="chartAccount" hidden>
+      <span id="chartAccountState"></span>
+      <a id="chartOwner" href="/admin" hidden>Admin</a>
+      <a id="chartResearch" href="/research" hidden>Backtest</a>
+      <button id="chartDaily" type="button" class="ghost" hidden>Share brief</button>
+      <button id="chartSignout" type="button" class="ghost" hidden>Sign out</button>
+    </div>
+    <button id="chartInstall" type="button" class="ghost" hidden>Install</button>
+    <span id="installHint" hidden>Use Safari Share, then Add to Home Screen.</span>
+    <button class="ghost" id="guideBtn" type="button" aria-haspopup="dialog">Chart tour</button>
     <nav class="term-nav" aria-label="Terminal navigation"><a href="/terminal" id="marketLink">Market</a><a href="/demo" id="demoLink">Demo / Replay</a><a href="/account">Account</a><a href="/guide.html">Guide</a></nav>
     <span class="end">Analysis aid, not financial advice · Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></span>
   </footer>
 </div>
+<section class="chart-guide" id="chartGuide" role="dialog" aria-labelledby="guideTitle" hidden>
+  <p class="caption" id="guideStep"></p>
+  <h2 id="guideTitle"></h2>
+  <p id="guideCopy"></p>
+  <div><button class="ghost" id="guideSkip" type="button">Close tour</button><button class="ghost" id="guideNext" type="button">Next</button></div>
+</section>
+<dialog class="chart-guide chart-brief" id="dailyBrief" aria-labelledby="dailyBriefTitle">
+  <h2 id="dailyBriefTitle">Share the market brief</h2>
+  <textarea id="dailyBriefText" aria-label="Market brief text" readonly rows="8"></textarea>
+  <div><button class="ghost" id="closeDailyBrief" type="button">Close</button><button class="ghost" id="copyDailyBrief" type="button">Copy text</button><button class="ghost" id="saveDailyBrief" type="button">Save PNG</button></div>
+</dialog>
 <div class="pop" id="pop" role="dialog" aria-modal="false" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="sr" id="srLive" aria-live="polite"></div>

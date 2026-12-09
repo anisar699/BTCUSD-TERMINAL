@@ -2,8 +2,10 @@ import * as LightweightCharts from 'lightweight-charts';
 import {demoBars} from '../src/market.js';
 import {parseRecording} from '../src/market-display.js';
 import {riskSize} from '../src/structure.js';
+import {mergeOverlayLabels,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
 import {barsAt, closedPrefix, completePeriod, marketRegime, terminalBars, utcDay, utcWeek} from '../src/chart-data.js';
 import {createKrakenChartFeed, getKrakenHistory} from './chart-feed.js';
+import {setupChartTools} from './chart-tools.js';
 import './style.css';
 
 (function () {
@@ -120,6 +122,7 @@ import './style.css';
   /* ================= state ================= */
   var S = {
     tf: own2(TF, load('tf', '15m')) ? load('tf', '15m') : '15m',
+    view: load('viewMode', null) === 'smart' ? 'smart' : null,
     on: {}, src: null, bars: {}, tick: null, rev: {}, stale: {}, tab: 'overview',
     snapAt: null, A: null, dirty: true, needFull: true, tool: null, measure: null, levels: [],
     demo: null   // the demo build: { state: 'loading' | 'ready' | 'error', msg } (it never asks the live feed)
@@ -359,10 +362,10 @@ import './style.css';
       var a = atr[i]; if (!a || !contiguous(B, i, 3, sec)) continue;
       var b = B[i], body = Math.abs(b.c - b.o), j;
       if (b.c > b.o && body > 1.25 * a && b.c > Math.max(B[i - 1].h, B[i - 2].h, B[i - 3].h)) {
-        for (j = i - 1; j >= Math.max(0, i - 4); j--) if (B[j].c < B[j].o) { res.push({ dir: 1, i: j, top: B[j].h, bot: B[j].l, made: i }); break; }
+        for (j = i - 1; j >= Math.max(0, i - 4); j--) if (B[i].t - B[j].t === (i - j) * sec && B[j].c < B[j].o) { res.push({ dir: 1, i: j, top: B[j].h, bot: B[j].l, made: i }); break; }
       }
       if (b.c < b.o && body > 1.25 * a && b.c < Math.min(B[i - 1].l, B[i - 2].l, B[i - 3].l)) {
-        for (j = i - 1; j >= Math.max(0, i - 4); j--) if (B[j].c > B[j].o) { res.push({ dir: -1, i: j, top: B[j].h, bot: B[j].l, made: i }); break; }
+        for (j = i - 1; j >= Math.max(0, i - 4); j--) if (B[i].t - B[j].t === (i - j) * sec && B[j].c > B[j].o) { res.push({ dir: -1, i: j, top: B[j].h, bot: B[j].l, made: i }); break; }
       }
     }
     var alive = res.filter(function (ob) {
@@ -382,13 +385,8 @@ import './style.css';
       if (B[i].l > B[i - 2].h && B[i].l - B[i - 2].h >= 0.15 * a) out.push({ dir: 1, i: i - 1, top: B[i].l, bot: B[i - 2].h });
       if (B[i].h < B[i - 2].l && B[i - 2].l - B[i].h >= 0.15 * a) out.push({ dir: -1, i: i - 1, top: B[i - 2].l, bot: B[i].h });
     }
-    var open = out.filter(function (g) {
-      for (var k = g.i + 2; k < B.length; k++) {
-        if (g.dir === 1) { if (B[k].l <= g.bot) return false; if (B[k].l < g.top) g.top = B[k].l; }
-        else { if (B[k].h >= g.top) return false; if (B[k].h > g.bot) g.bot = B[k].h; }
-      }
-      return g.top - g.bot > 0;
-    });
+    var terminalATR = atr[B.length - 1] || 0;
+    var open = out.map(function (gap) { return trimFairValueGap(gap, B, gap.i + 2, 0.15 * terminalATR); }).filter(Boolean);
     return open.filter(function (g) { return g.dir === 1; }).slice(-4).concat(open.filter(function (g) { return g.dir === -1; }).slice(-4));
   }
   function equalLevels(B, sw, atr) {
@@ -1264,7 +1262,7 @@ import './style.css';
   var viewBottom = { zOrder: function () { return 'bottom'; }, renderer: function () { return { draw: function (t) { t.useMediaCoordinateSpace(function (sc) { safeDraw(drawBottom, sc); }); } }; } };
   var viewTop = { zOrder: function () { return 'top'; }, renderer: function () { return { draw: function (t) { t.useMediaCoordinateSpace(function (sc) { safeDraw(drawTop, sc); }); } }; } };
   candle.attachPrimitive(overlay);
-  function safeDraw(fn, sc) { try { if (S.A) fn(sc.context, sc.mediaSize.width, sc.mediaSize.height); } catch (e) { if (window.console) console.error(e); } finally { sc.context.globalAlpha = 1; } }
+  function safeDraw(fn, sc) { try { if (!S.A && fn === drawTop) overlayHits = {boxes:[],lines:[]}; if (S.A) fn(sc.context, sc.mediaSize.width, sc.mediaSize.height); } catch (e) { if (window.console) console.error(e); } finally { sc.context.globalAlpha = 1; } }
 
   var ts = chart.timeScale();
   function X(i) { var x = ts.logicalToCoordinate(i); return x == null ? null : x; }
@@ -1356,8 +1354,18 @@ import './style.css';
     });
     // confluence spans the whole width: its zones come from other timeframes' candles
     if (S.on.conf) A.conf.forEach(function (o) { box(ctx, null, o.top, o.bot, W, rgba(C.gold, 0.11), rgba(C.gold, 0.55)); });
-    if (S.on.ob) A.ob.forEach(function (o) { box(ctx, o.i, o.top, o.bot, W, rgba(o.dir === 1 ? C.up : C.down, o.tested ? 0.08 : 0.16), null); });
-    if (S.on.fvg) A.fvg.forEach(function (g) { box(ctx, g.i, g.top, g.bot, W, rgba(g.dir === 1 ? C.info : C.violet, 0.13), null); });
+    if (S.on.ob) A.ob.forEach(function (o) {
+      var col = o.dir === 1 ? C.up : C.down;
+      var overlapsZone = S.on.sr && A.sr.some(z => o.top <= z.top && o.bot >= z.bot);
+      if (overlapsZone) ctx.setLineDash([4, 3]);
+      box(ctx,o.i,o.top,o.bot,W,rgba(col,o.tested ? 0.08 : 0.16),overlapsZone ? rgba(col,0.45) : null);
+      if (overlapsZone) ctx.setLineDash([]);
+    });
+    if (S.on.fvg) A.fvg.forEach(function (g) {
+      var col = g.dir === 1 ? C.info : C.violet;
+      if (g.filled > 0) box(ctx,g.i,g.dir === 1 ? g.top0 : g.bot,g.dir === 1 ? g.top : g.bot0,W,rgba(col,0.04),null);
+      box(ctx,g.i,g.top,g.bot,W,rgba(col,0.13),null);
+    });
     if (S.on.fib) {
       var f = A.fib, a = f.lv.find(function (l) { return l.r === 0.618; }), b = f.lv.find(function (l) { return l.r === 0.65; });
       box(ctx, f.from, a.p, b.p, W, rgba(C.violet, 0.16), null);
@@ -1366,7 +1374,9 @@ import './style.css';
     saDrawBottom(ctx, W);
   }
 
+  var overlayHits = { boxes: [], lines: [] };
   function drawTop(ctx, W, H) {
+    overlayHits = { boxes: [], lines: [] };
     var A = S.A, vr = visRange(), B = A.B, right = [], taken = [], i, bw = Math.max(1, ts.options().barSpacing);
     function hline(p, i0, color, dash, width) {
       var y = Y(p); if (y == null || y < 0 || y > H) return null;
@@ -1381,7 +1391,7 @@ import './style.css';
       for (var k = 0; k < taken.length; k++) { var o = taken[k]; if (x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + h > o.y) return false; }
       taken.push({ x: x, y: y, w: w, h: h }); return true;
     }
-    function word(text, x, y, color, align, base, font) {
+    function word(text, x, y, color, align, base, font, key) {
       ctx.font = font || ('600 9.5px ' + MONO);
       var w = ctx.measureText(text).width, h = 11;
       var x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, y0 = base === 'bottom' ? y - h : base === 'top' ? y : y - h / 2;
@@ -1393,6 +1403,7 @@ import './style.css';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
       ctx.lineWidth = 3; ctx.strokeStyle = rgba(C.chart, 0.9); ctx.strokeText(text, x0, y0);
       ctx.fillStyle = color; ctx.fillText(text, x0, y0);
+      if (key) overlayHits.boxes.push({x:x0-4,y:y0-4,w:w+8,h:h+8,key,text});
       return true;
     }
     // the DOM legend sits over the top-left corner: keep canvas labels out from under it
@@ -1409,8 +1420,8 @@ import './style.css';
         ctx.fillStyle = x.side === 'short' ? rgba(C.up, 0.34) : rgba(C.down, 0.34);
         ctx.fillRect(W - len, y, len, Math.max(1.5, Math.abs(y1 - y0) - 0.5));
       });
-      lq.above.forEach(function (x) { var y = Y(x.p); if (y != null) right.push({ y: y, pr: 3, text: 'Hyp. short liq ' + fmt(x.p, 1), color: C.up }); });
-      lq.below.forEach(function (x) { var y = Y(x.p); if (y != null) right.push({ y: y, pr: 3, text: 'Hyp. long liq ' + fmt(x.p, 1), color: C.down }); });
+      lq.above.forEach(function (x) { var y = Y(x.p); if (y != null) right.push({ y: y, pr: 3, text: 'Hyp. short liq ' + fmt(x.p, 1), color: C.up, key:'heat', price:x.p }); });
+      lq.below.forEach(function (x) { var y = Y(x.p); if (y != null) right.push({ y: y, pr: 3, text: 'Hyp. long liq ' + fmt(x.p, 1), color: C.down, key:'heat', price:x.p }); });
     }
     if (S.on.sess && A.sess && A.sess.last) {
       var as = A.sess.last;
@@ -1418,7 +1429,7 @@ import './style.css';
       var live = A.forming && as.to >= B.length - 1;
       [['Asia H ' + (live ? '(forming)' : ad), as.hi], ['Asia L ' + (live ? '(forming)' : ad), as.lo]].forEach(function (d) {
         var y = hline(d[1], as.from, rgba(C.violet, 0.55), [5, 4]);
-        if (y != null) right.push({ y: y, pr: 1, text: d[0] + ' ' + fmt(d[1]), short: d[0].slice(0, 6) + ' ' + fmt(d[1]), color: C.violet });
+        if (y != null) right.push({ y: y, pr: 1, text: d[0] + ' ' + fmt(d[1]), short: d[0].slice(0, 6) + ' ' + fmt(d[1]), color: C.violet, key:'asia', price:d[1], start:X(as.from) });
       });
     }
     if (S.on.piv && A.piv) {
@@ -1432,36 +1443,38 @@ import './style.css';
         if (first >= B.length) return;
         var y = hline(v, first, rgba(d[1], major ? 0.42 : 0.22), d[0].length > 2 ? [2, 3] : [6, 4]);
         var nm = d[0].length > 2 || pv.mode === 'D' ? d[0] : d[0] + '·' + pv.mode;
-        if (y != null) right.push({ y: y, pr: d[0].length > 2 ? 1 : major ? 2 : 3, text: nm + ' ' + fmt(v), color: d[1] });
+        if (y != null) right.push({ y: y, pr: d[0].length > 2 ? 1 : major ? 2 : 3, text: nm + ' ' + fmt(v), color: d[1], key:'piv:'+d[0]+':'+pv.mode, price:v, start:X(first) });
       });
     }
     if (S.on.vp && A.vp) {
       [['POC', A.vp.poc, C.gold], ['VAH', A.vp.vah, C.info], ['VAL', A.vp.val, C.info]].forEach(function (d) {
         var y = hline(d[1], null, rgba(d[2], 0.35), [1, 3]);
-        if (y != null) right.push({ y: y, pr: 4, text: d[0] + ' ' + fmt(d[1]), color: d[2] });
+        if (y != null) right.push({ y: y, pr: 4, text: d[0] + ' ' + fmt(d[1]), color: d[2], key:'vp:'+d[0], price:d[1] });
       });
     }
     if (S.on.sr) A.sr.forEach(function (z) {
       var y = Y(z.mid); if (y == null) return;
       var col = z.kind === 'R' ? C.down : z.kind === 'S' ? C.up : C.gold;
       var hits = z.hits > 1 ? ' ×' + z.hits : '', sn = z.kind === 'SR' ? 'Zone' : (z.flip ? 'Flip ' : '') + z.kind;
-      right.push({ y: y, pr: 0, text: zoneName(z) + ' ' + fmt(z.mid) + hits, short: sn + ' ' + fmt(z.mid) + hits, color: col });
+      right.push({ y: y, pr: 0, text: zoneName(z) + ' ' + fmt(z.mid) + hits, short: sn + ' ' + fmt(z.mid) + hits, color: col, key:'sr:'+(z.flip?'flip':z.kind), price:z.mid, start:X(z.from) });
     });
     if (S.on.conf) A.conf.forEach(function (o) {
-      var y = Y(o.mid); if (y != null) right.push({ y: y, pr: 0, text: 'Confluence ' + o.tfs.join('+') + ' ' + fmt(o.mid), short: 'Conf ' + o.tfs.join('+') + ' ' + fmt(o.mid), color: C.gold });
+      var y = Y(o.mid); if (y != null) right.push({ y: y, pr: 0, text: 'Confluence ' + o.tfs.join('+') + ' ' + fmt(o.mid), short: 'Conf ' + o.tfs.join('+') + ' ' + fmt(o.mid), color: C.gold, key:'conf', price:o.mid });
     });
     if (S.on.eq) A.eq.forEach(function (e) {
       var y = Y(e.p), x0 = X(e.from); if (y == null || x0 == null) return;
       ctx.strokeStyle = rgba(C['gold-soft'], 0.75); ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(Math.max(0, x0), Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
-      right.push({ y: y, pr: 2, text: (e.t === 'H' ? 'EQH ' : 'EQL ') + fmt(e.p), color: C['gold-soft'] });
+      right.push({ y: y, pr: 2, text: (e.t === 'H' ? 'EQH ' : 'EQL ') + fmt(e.p), color: C['gold-soft'], key:'eq:'+e.t, price:e.p, start:x0 });
     });
 
     saDrawTop(ctx, W, word, right, 'right');
+    right = mergeOverlayLabels(right);
+    overlayHits.lines = right.filter(l => l.key && l.y >= 0 && l.y <= H);
 
     // ---- right-hand column: most important first, nudged at most one row, dropped if no room ----
     // a narrow chart (phones) keeps only the key levels, in short form, so the labels leave the candles visible
-    if (W < 520) right = right.filter(function (l) { return l.pr <= 1; }).map(function (l) { if (l.short) l.text = l.short; return l; });
+    if (W < 520) right = right.filter(function (l) { return l.pr <= 1; }).map(function (l) { l.display = l.short || l.text; return l; });
     // a capped column (10 labels, 6 on a narrow chart, 4 on a phone): the most important first, then the nearest to price
     var py = Y(A.price), cap = W < 520 ? 4 : W < 760 ? 6 : 10;
     if (py == null) py = H / 2;
@@ -1470,13 +1483,17 @@ import './style.css';
     ctx.font = '600 10px ' + MONO;
     right.forEach(function (l) {
       if (placed.length >= cap) return;
-      var w = ctx.measureText(l.text).width + 8, tries = [l.y, l.y - 15, l.y + 15];
+      var display = l.display || l.text;
+      var w = ctx.measureText(display).width + 8, tries = [l.y, l.y - 15, l.y + 15];
       for (var q = 0; q < tries.length; q++) {
         var y = tries[q];
         if (y < 8 || y > H - 8) continue;
         if (placed.some(function (o) { return Math.abs(o.y - y) < 15; })) continue;
         if (taken.some(function (o) { return xR - w < o.x + o.w && xR > o.x && y - 7 < o.y + o.h && y + 7 > o.y; })) continue;
-        placed.push({ y: y, l: l }); taken.push({ x: xR - w, y: y - 7, w: w, h: 14 }); break;
+        placed.push({ y: y, l: l });
+        taken.push({ x: xR - w, y: y - 7, w: w, h: 14 });
+        if (l.key) overlayHits.boxes.push({...l,x:xR-w-2,y:y-9,w:w+4,h:18});
+        break;
       }
     });
 
@@ -1492,7 +1509,7 @@ import './style.css';
       if (up) { ctx.moveTo(x - 4, ye - 10); ctx.lineTo(x + 4, ye - 10); ctx.lineTo(x, ye - 4); }
       else { ctx.moveTo(x - 4, ye + 10); ctx.lineTo(x + 4, ye + 10); ctx.lineTo(x, ye + 4); }
       ctx.closePath(); ctx.fill();
-      word('SWEEP', x, up ? ye - 12 : ye + 12, col, 'center', up ? 'bottom' : 'top', '700 9.5px ' + MONO);
+      word('SWEEP', x, up ? ye - 12 : ye + 12, col, 'center', up ? 'bottom' : 'top', '700 9.5px ' + MONO,'sweep:'+s.side);
     });
     if (S.on.ms) {
       A.ms.breaks.slice(-6).forEach(function (b) {
@@ -1501,27 +1518,28 @@ import './style.css';
         var col = b.dir === 1 ? C.up : C.down;
         ctx.strokeStyle = rgba(col, 0.85); ctx.setLineDash(b.kind === 'CHoCH' ? [5, 3] : [2, 2]); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x1, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
-        word(b.kind, (x0 + x1) / 2, y + (b.dir === 1 ? -2 : 2), col, 'center', b.dir === 1 ? 'bottom' : 'top', '700 9.5px ' + MONO);
+        word(b.kind, (x0 + x1) / 2, y + (b.dir === 1 ? -2 : 2), col, 'center', b.dir === 1 ? 'bottom' : 'top', '700 9.5px ' + MONO,'ms:'+b.kind+':'+b.dir);
       });
       var swept = {}; if (S.on.swp) A.swp.forEach(function (x) { swept[x.i] = 1; });
       A.sw.slice(-24).forEach(function (s) {
         if (!s.lab || s.i < vr.from || s.i > vr.to || swept[s.i]) return;
         var x = X(s.i), y = Y(s.p); if (x == null || y == null) return;
         var col = s.lab === 'HH' || s.lab === 'HL' ? rgba(C.up, 0.9) : s.lab === 'EH' || s.lab === 'EL' ? C['gold-soft'] : rgba(C.down, 0.9);
-        word(s.lab, x, y + (s.type === 'H' ? -4 : 4), col, 'center', s.type === 'H' ? 'bottom' : 'top', '600 9px ' + MONO);
+        word(s.lab, x, y + (s.type === 'H' ? -4 : 4), col, 'center', s.type === 'H' ? 'bottom' : 'top', '600 9px ' + MONO,'sw:'+s.lab);
       });
     }
     if (S.on.ob) A.ob.forEach(function (o) {
       var y = Y(o.dir === 1 ? o.bot : o.top), x = X(o.i); if (y == null || x == null) return;
-      word(o.dir === 1 ? 'Bull OB' : 'Bear OB', Math.max(3, x), y + (o.dir === 1 ? 2 : -2), o.dir === 1 ? C.up : C.down, 'left', o.dir === 1 ? 'top' : 'bottom', '600 9.5px ' + MONO);
+      word((o.dir === 1 ? 'Bull OB' : 'Bear OB') + (o.tested ? ' · Tested' : ''), Math.max(3, x), y + (o.dir === 1 ? 2 : -2), o.dir === 1 ? C.up : C.down, 'left', o.dir === 1 ? 'top' : 'bottom', '600 9.5px ' + MONO,'ob:'+o.dir);
     });
     if (S.on.fvg) A.fvg.forEach(function (g) {
       var y = Y((g.top + g.bot) / 2), x = X(g.i); if (y == null || x == null) return;
-      word('FVG', Math.max(3, x + 4), y, g.dir === 1 ? C.info : C.violet, 'left', 'middle', '600 9.5px ' + MONO);
+      word('FVG' + (g.filled ? ' · '+Math.round(g.filled*100)+'%' : ''), Math.max(3, x + 4), y, g.dir === 1 ? C.info : C.violet, 'left', 'middle', '600 9.5px ' + MONO,'fvg');
     });
     if (S.on.fib) A.fib.lv.forEach(function (l) {
       var y = hline(l.p, A.fib.from, rgba(C.violet, l.r === 0.618 || l.r === 0.5 ? 0.7 : 0.4), [4, 3]);
-      if (y != null) word('Fib ' + l.r + '  ' + fmt(l.p), Math.max(3, X(A.fib.from) || 0), y - 2, C.violet, 'left', 'bottom', '600 9.5px ' + MONO);
+      if (y != null) word('Fib ' + l.r + '  ' + fmt(l.p), Math.max(3, X(A.fib.from) || 0), y - 2, C.violet, 'left', 'bottom', '600 9.5px ' + MONO,'fib');
+      if (y != null) overlayHits.lines.push({y,key:'fib',text:'Fib '+l.r+' '+fmt(l.p),start:X(A.fib.from)});
     });
     // session bars along the bottom edge: Asia, London, New York
     if (S.on.sess && A.sess) {
@@ -1532,12 +1550,12 @@ import './style.css';
           if (!f[k]) continue;
           var x = X(k); if (x == null) continue;
           ctx.fillStyle = rgba(r[1], 0.55); ctx.fillRect(x - bw / 2, H - r[3] - 3, bw + 0.6, 3);
-          if (k === 0 || !f[k - 1]) word(r[2], x - bw / 2 + 1, H - r[3] - 5, r[1], 'left', 'bottom', '600 9px ' + MONO);
+          if (k === 0 || !f[k - 1]) word(r[2], x - bw / 2 + 1, H - r[3] - 5, r[1], 'left', 'bottom', '600 9px ' + MONO,'session');
         }
       });
     }
     if (S.measure) drawMeasure(ctx, W, H);
-    placed.forEach(function (o) { tag(ctx, o.l.text, xR, o.y, o.l.color, null, 'right'); });
+    placed.forEach(function (o) { tag(ctx, o.l.display || o.l.text, xR, o.y, o.l.color, null, 'right'); });
   }
 
   // measurement box: price change, percent, bars and elapsed time between two points
@@ -1603,11 +1621,44 @@ import './style.css';
   function pill(s) { return s > 0 ? '<span class="pill b">Buy</span>' : s < 0 ? '<span class="pill s">Sell</span>' : '<span class="pill n">Neutral</span>'; }
   function pillLabel(l) { var s = /Buy/.test(l) ? 'b' : /Sell/.test(l) ? 's' : 'n'; return '<span class="pill ' + s + '">' + l + '</span>'; }
 
+  function chartShareDetails(closed = false) {
+    const last = closed ? saBars(S.tf).at(-1) : S.bars[S.tf]?.at(-1);
+    if (!last) return null;
+    const at = (last.t + (last.open ? 0 : TF[S.tf].sec)) * 1000;
+    const source = S.demo ? $('srcNote').textContent : 'Kraken Spot · ' + $('statusText').textContent;
+    if (!closed) return {frame:S.tf, source, at:S.tick?.ts || at, price:S.tick?.mid ?? last.c};
+    const regime = S.A?.regime;
+    const summary = 'Closed at $' + fmt(last.c) + (regime ? ' · ' + regime.kind : '') + '.';
+    const zones = zonesFor(S.tf) || [];
+    const support = zones.filter(zone => zone.top < last.c).sort((a,b) => b.top - a.top)[0];
+    const resistance = zones.filter(zone => zone.bot > last.c).sort((a,b) => a.bot - b.bot)[0];
+    const band = (label,zone) => label + ' $' + fmt(zone.bot) + '–$' + fmt(zone.top);
+    const levels = [support && band('Support',support), resistance && band('Resistance',resistance)].filter(Boolean).join(' · ');
+    const stamp = dayTime(at) + ' ' + tzShort(at);
+    const brief = ['BTC/USD · ' + S.tf + ' market brief', 'Candle closed ' + stamp, source, summary, levels].filter(Boolean).join('\n');
+    return {frame:S.tf, source, at, price:last.c, brief, summary, levels, stamp, regime};
+  }
+
+  function renderBrief() {
+    const data = chartShareDetails(true), regime = data?.regime;
+    put('briefAsOf', data ? S.tf + ' · ' + data.stamp : '');
+    put('briefSummary', data?.summary || 'Waiting for a closed candle.');
+    put('briefLevels', data?.levels || '');
+    $('briefLevels').hidden = !data?.levels;
+    $('regimeCard').hidden = !regime;
+    if (!regime) return;
+    put('regimeFrame', S.tf + ' · closed candles');
+    put('regimeBrief', regime.kind + (regime.volatility ? ' · ' + regime.volatility + ' volatility' : ''));
+    put('regimeDetail', '20-candle efficiency ' + regime.efficiency.toFixed(2) +
+      (regime.percentile === null ? '' : ' · ATR percentile ' + regime.percentile));
+  }
+
   function renderSide() {
     var A = S.A;
+    if (S.tab === 'overview') renderBrief();
     if (!A) {
       ['gauge','votes','sigs','ladder','pockets','pools','sweeps'].forEach(id => put(id,''));
-      put('verdict','—'); put('sumTf',S.tf); put('atrv','—'); put('regimeBrief','');
+      put('verdict','—'); put('sumTf',S.tf); put('atrv','—');
       ['cb','cn','cs'].forEach(id => put(id,'0'));
       renderMTF();
       $('srTf').tBodies[0].textContent='';
@@ -1616,9 +1667,6 @@ import './style.css';
       return;
     }
     var R = A.rating;
-    var regime=A.regime;
-    put('regimeBrief',regime ? 'Market regime · '+regime.kind+' · Efficiency '+regime.efficiency.toFixed(2)+
-      (regime.volatility ? ' · '+regime.volatility+' volatility' : '') : '');
     $('sumTf').textContent = S.tf + ' chart' + (A.forming ? ' · includes live bar' : '');
     $('verdict').textContent = R.label;
     $('verdict').style.color = R.score >= 0.1 ? C.up : R.score <= -0.1 ? C.down : C.fg;
@@ -2191,6 +2239,23 @@ import './style.css';
     if (S.tool || !param || !param.point || (param.paneIndex != null && param.paneIndex !== 0)) return;
     var x = param.point.x, y = param.point.y;
     for (var k = SA.hits.length - 1; k >= 0; k--) { var h = SA.hits[k]; if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) { saSelect(h.id); return; } }
+    var hit = overlayHits.boxes.find(b => x >= b.x && x <= b.x+b.w && y >= b.y && y <= b.y+b.h);
+    if (!hit) {
+      var nearest=7;
+      overlayHits.lines.forEach(line => {
+        var distance=Math.abs(line.y-y);
+        if (x >= (line.start ?? 0) && distance < nearest) { hit=line; nearest=distance; }
+      });
+      S.levels.forEach(price => {
+        var lineY=Y(price),distance=lineY==null?Infinity:Math.abs(lineY-y);
+        if (distance < nearest) { hit={key:'manual',text:levelInfo[price]?.label || 'Custom level'}; nearest=distance; }
+      });
+    }
+    var meaning = S.A && overlayMeaning(hit?.key);
+    if (meaning) {
+      const other = hit.also?.map(item => '<br><b>'+esc(item.text)+'</b> · '+esc(overlayMeaning(item.key) || '')).join('') || '';
+      toast('<b>'+esc(hit.text)+'</b><br>'+esc(meaning)+other,7500);
+    }
   });
 
   /* ---------- setup analyzer: panel ---------- */
@@ -2607,6 +2672,7 @@ import './style.css';
     }
     if (tail) {
       showChart();
+      if (snapshot?.offlineSaved && navigator.onLine === false) $('marketAccess').hidden = true;
       if (needsFit) { fitRecent(); needsFit = false; }
       saApplyShow();
     } else if (view.state === 'Unavailable' || !marketAccess && $('marketAccess').dataset.checked === 'yes') {
@@ -2616,8 +2682,9 @@ import './style.css';
     drawQuoteLine(quote, view.state);
     tickStatus();
     const transport = {direct:'trade stream', relay:'trade relay', poll:'trade poll'}[quote?.transport] || 'REST snapshot';
-    put('srcNote', quote ? 'Kraken Spot · ' + transport : 'Kraken Spot');
-    put('feedNote', view.historyFresh ? 'Kraken BTC/USD Spot · BTC volume · Confirmed candles use Kraken OHLC' :
+    put('srcNote', snapshot?.offlineSaved && !quote?.fresh ? 'Kraken Spot · saved snapshot' : quote ? 'Kraken Spot · ' + transport : 'Kraken Spot');
+    put('feedNote', snapshot?.offlineSaved ? 'Saved Kraken candle history · ' + dayTime(snapshot.checkedAt) + ' ' + tzShort(snapshot.checkedAt) :
+      view.historyFresh ? 'Kraken BTC/USD Spot · BTC volume · Confirmed candles use Kraken OHLC' :
       snapshot ? 'Kraken candle history is delayed · Latest available candles' : 'Waiting for Kraken BTC/USD candles');
   }
 
@@ -2660,6 +2727,7 @@ import './style.css';
     if (!own2(TF, tf)) return;
     store('tf', tf);
     S.tf = tf;
+    smartFollow();
     S.measure = null;
     SA.pendingShow = show ?? null;
     kbCursor = null;
@@ -2791,6 +2859,7 @@ import './style.css';
   function initBtcChart() {
     const urlFrame = TFK.find(tf => restFrames[tf] === startup.get('tf'));
     if (urlFrame) S.tf = urlFrame;
+    smartFollow();
     selectTfButtons();
     document.querySelector(isDemo ? '#demoLink' : '#marketLink').setAttribute('aria-current','page');
     $('levelWatch').hidden = !isDemo;
@@ -2885,6 +2954,7 @@ import './style.css';
   var ALL_IDS = LAYERS.map(function (l) { return l.id; });
   // views: each is a set of layers. A view changes what the chart shows, never what it says; none is a trade signal.
   var VIEWS = [
+    ['smart', 'Smart', null, 'Layers adapt to the selected timeframe and screen width'],
     ['focus', 'Focus', ['sr', 'conf', 'setups'], 'Price, key levels and active setups'],
     ['clean', 'Clean', CLEAN_LAYERS, 'Support and resistance, EMAs, VWAP, volume, RSI'],
     ['scalp', 'Scalper', ['vwap', 'sess', 'piv', 'swp', 'vol', 'rsi', 'setups'], '1m to 15m: VWAP, sessions, pivots, sweeps, RSI'],
@@ -2899,7 +2969,7 @@ import './style.css';
   var myView = cleanIds(load('myView', null));
   function onIds() { return ALL_IDS.filter(function (id) { return S.on[id]; }); }
   function isShowing(ids) { return LAYERS.every(function (l) { return !!S.on[l.id] === (ids.indexOf(l.id) >= 0); }); }
-  function viewIds(id) { if (id === 'my') return myView; var v = VIEWS.find(function (x) { return x[0] === id; }); return v ? v[2] : null; }
+  function viewIds(id) { if (id === 'smart') return smartLayers(S.tf,narrowScreen(),S.on.seth); if (id === 'my') return myView; var v = VIEWS.find(function (x) { return x[0] === id; }); return v ? v[2] : null; }
   var CHEV = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>';
   // one pop-up serves every menu: a layer group (wide screens), all layers by group (phone), views, drawing tools (phone)
   var openKey = null, menuBtns = {};
@@ -2943,11 +3013,12 @@ import './style.css';
     if (key === 'layers') return GROUPS.map(function (x, i) { return groupHead(x, i > 0) + layerRows(x[0]); }).join('');
     if (key === 'view') {
       return '<div class="ph"><span class="lbl">Views</span></div>' +
-        VIEWS.map(function (v) { return viewRow(v[0], v[1], v[3], isShowing(v[2])); }).join('') + '<div class="psep"></div>' +
-        viewRow('my', 'My view', myView ? 'Your saved layers, ' + myView.length + ' on' : 'Not saved yet', !!myView && isShowing(myView), !myView) +
+        VIEWS.map(function (v) { return viewRow(v[0], v[1], v[3], v[0] === 'smart' ? S.view === 'smart' : S.view !== 'smart' && isShowing(v[2])); }).join('') + '<div class="psep"></div>' +
+        viewRow('my', 'My view', myView ? 'Your saved layers, ' + myView.length + ' on' : 'Not saved yet', S.view !== 'smart' && !!myView && isShowing(myView), !myView) +
         '<button class="opt vopt act" type="button" data-save="1"><span class="ck" aria-hidden="true">+</span><span class="t">Save current as my view<small>' +
         (myView ? 'Replaces your saved view on this device' : 'Keeps the layers that are on now, on this device') + '</small></span></button>' +
-        '<p class="pnote">Views only change what the chart shows. They are not trade signals.</p>';
+        (S.view === 'smart' ? '' : '<button class="opt vopt act" data-view="smart" type="button"><span class="t">Back to recommended layers</span></button>') +
+        '<p class="pnote">Views only change what the chart shows.</p>';
     }
     var tap = canHover ? 'Click' : 'Tap';
     return '<div class="ph"><span class="lbl">Draw</span></div>' +
@@ -3187,7 +3258,7 @@ import './style.css';
   var allHint = false;
   function applyView(id) {
     var ids = viewIds(id); if (!ids) return;
-    setLayers(function (on) { LAYERS.forEach(function (l) { on[l.id] = ids.indexOf(l.id) >= 0; }); });
+    setLayers(function (on) { LAYERS.forEach(function (l) { on[l.id] = ids.indexOf(l.id) >= 0; }); }, id === 'smart' ? 'smart' : null);
     if (id === 'all' && narrowScreen()) { toast('Every layer is on. On a phone that crowds the chart: <b>Focus</b> or <b>Clean</b> in <b>View</b> shows less.', 6000); allHint = true; }
     else if (allHint) { $('toast').hidden = true; allHint = false; }   // the note about All goes once another view is chosen
   }
@@ -3195,7 +3266,15 @@ import './style.css';
     myView = onIds(); store('myView', myView); syncControls();
     toast('Saved as <b>My view</b> on this device: pick it any time from <b>View</b>.', 4500);
   }
-  function setLayers(fn) {
+  function smartFollow() {
+    if (S.view !== 'smart') return;
+    var ids = viewIds('smart');
+    if (!isShowing(ids)) setLayers(function(on) { LAYERS.forEach(l => { on[l.id] = ids.includes(l.id); }); }, 'smart');
+  }
+  if (window.matchMedia)matchMedia('(max-width: 560px)').addEventListener('change',smartFollow);
+  function setLayers(fn, mode = null) {
+    S.view = mode;
+    store('viewMode', mode);
     var panes = [S.on.vol, S.on.rsi, S.on.macd].join();
     fn(S.on);
     var o = {}; LAYERS.forEach(function (x) { o[x.id] = S.on[x.id]; }); store('layers', o);
@@ -3213,7 +3292,7 @@ import './style.css';
     var n = onIds().length, lc = $('layersBtn').querySelector('.count');
     lc.textContent = n + '/' + LAYERS.length; lc.classList.toggle('on', n > 0);
     // the View button names the view on screen: a built-in one first, then My view; any other mix is "Custom"
-    var cur = VIEWS.find(function (v) { return isShowing(v[2]); });
+    var cur = S.view === 'smart' ? VIEWS[0] : VIEWS.find(function (v) { return v[2] && isShowing(v[2]); });
     var name = cur ? cur[1] : myView && isShowing(myView) ? 'My view' : 'Custom';
     $('viewName').textContent = name;
     $('viewBtn').title = 'View: ' + name + (cur ? ' · ' + cur[3] : '');
@@ -3348,5 +3427,6 @@ import './style.css';
 
   buildPanes();
   initBtcChart();
+  setupChartTools({chart, read:chartShareDetails, colors:C, notice:toast, framed, cloudflare:krakenDemo, demo:isDemo});
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { chart.applyOptions({ layout: { fontFamily: MONO } }); overlay.refresh(); });
 })();

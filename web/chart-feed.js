@@ -33,7 +33,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     const view = marketDisplay({snapshot, ticker:quote, candle:composed.source, tickerConnected:tradeConnected(),
       ohlcConnected:composed.source?.channel === 'trade' ? tradeConnected() : socket?.readyState === 1, error, now:time});
     const orderBook = socket?.readyState === 1 && book && time - book.at < wsFreshMs ? book :
-      snapshot && time - (snapshot.tickerAt ?? snapshot.checkedAt) < 45_000 ? snapshot : null;
+      snapshot && !snapshot.offlineSaved && navigator.onLine !== false && time - (snapshot.tickerAt ?? snapshot.checkedAt) < 45_000 ? snapshot : null;
     onView({frame, snapshot, bars:composed.bars, view, book:orderBook});
   }
 
@@ -175,6 +175,18 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     void refresh();
   }
 
+  async function restoreOffline() {
+    if (!frame || navigator.onLine !== false || snapshot) return;
+    const expected = tag;
+    try {
+      const saved = await getKrakenHistory(frame, new AbortController());
+      if (expected === tag && navigator.onLine === false && saved.offlineSaved === true && !snapshot) {
+        snapshot = saved;
+        update();
+      }
+    } catch {}
+  }
+
   function configure() {
     if (configRequest) return configRequest;
     const started = Date.now();
@@ -197,7 +209,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     if (document.hidden && !monitorBackground()) { disconnect(); update(); }
     else resume();
   });
-  window.addEventListener('offline', () => { disconnect(); update(); });
+  window.addEventListener('offline', () => { disconnect(); update(); void restoreOffline(); });
   window.addEventListener('online', () => enabled ? resume() : void configure());
 
   return {now, refresh:retry, select(next, cached) {
@@ -209,5 +221,6 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     error = false;
     update();
     resume();
+    void restoreOffline();
   }};
 }

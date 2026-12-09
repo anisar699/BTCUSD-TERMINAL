@@ -52,7 +52,10 @@ export function createSiteWorker({asset,auth}){
       if(['/api/config','/api/market','/api/levels','/api/market/stream','/api/market/trades'].includes(path)){
         const canUsePrivate=env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'&&!publicMarket(env);
         const allowed=await marketAllowed(req,env,Date.now(),canUsePrivate?await viewer():null);
-        return path==='/api/market/stream'||path==='/api/market/trades'?handleTradeFallback(req,allowed):handleMarket(req,allowed);
+        if(path==='/api/market/stream'||path==='/api/market/trades')return handleTradeFallback(req,allowed);
+        const response=await handleMarket(req,allowed);
+        if(auth&&path==='/api/market'&&response.ok&&publicMarket(env))response.headers.set('x-btc-public-market','true');
+        return response;
       }
       if(req.method!=='GET'&&req.method!=='HEAD')return new Response('Method not allowed',{status:405,headers});
       if(auth&&path==='/signin-with-chatgpt')return Response.redirect(url.origin+signupRedirect(url.searchParams.get('return_to')||'/account',true),302);
@@ -67,6 +70,7 @@ export function createSiteWorker({asset,auth}){
       if(!response)return new Response('Page not found. Return to the BTC Terminal home page.',{status:404,headers});
       const responseHeaders=new Headers(response.headers);
       for(const [key,value] of Object.entries(headers))responseHeaders.set(key,value);
+      if(auth&&path==='/terminal'&&publicMarket(env))responseHeaders.set('x-btc-public-market','true');
       responseHeaders.set('cache-control',file.startsWith('/assets/')?'private, max-age=86400, immutable':'private, no-store');
       return new Response(req.method==='HEAD'?null:response.body,{status:response.status,headers:responseHeaders});
     }

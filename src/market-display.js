@@ -23,13 +23,13 @@ export function marketDisplay({snapshot,ticker,candle,tickerConnected,ohlcConnec
   const interval=frames[snapshot?.frame]*60;
   const tail=snapshot?.bars?.at(-1);
   const restQuote=snapshot&&Number.isFinite(snapshot.last)&&Number.isFinite(receipt)?
-    {last:snapshot.last,bid:snapshot.bid,ask:snapshot.ask,at:receipt,source:'snapshot',fresh:now-receipt<=staleAfter}:null;
+    {last:snapshot.last,bid:snapshot.bid,ask:snapshot.ask,at:receipt,source:'snapshot',fresh:!snapshot.offlineSaved&&now-receipt<=staleAfter}:null;
   const wsQuote=ticker&&Number.isFinite(ticker.last)?
     {last:ticker.last,bid:ticker.bid,ask:ticker.ask,at:ticker.at,source:'stream',channel:ticker.channel,transport:ticker.transport,tradeId:ticker.tradeId,executionAt:ticker.executionAt,
       fresh:Boolean(tickerConnected&&isFreshTrade({at:ticker.at,time:ticker.executionAt??ticker.at},now))}:null;
   const quote=wsQuote?.fresh?wsQuote:restQuote?.fresh?restQuote:
     [restQuote,wsQuote].filter(Boolean).sort((a,b)=>b.at-a.at)[0]??null;
-  const historyFresh=Boolean(snapshot&&tail&&restAt&&now-restAt<=staleAfter&&tail.time+interval>=now/1000-90);
+  const historyFresh=Boolean(snapshot&&!snapshot.offlineSaved&&tail&&restAt&&now-restAt<=staleAfter&&tail.time+interval>=now/1000-90);
   const candleLive=Boolean(candle&&ohlcConnected&&now-candle.at<wsFreshMs&&(candle.time+interval>now/1000));
   const candleSnapshot=historyFresh&&!candle;
   const candleKind=candleLive?(candle.transport==='poll'?'trade-snapshot':'stream'):candleSnapshot?'snapshot':tail?'delayed':'unavailable';
