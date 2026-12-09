@@ -1,5 +1,5 @@
 import {handleTradeFallback} from './kraken-relay.js';
-import {commercial,hostedIdentity,marketAllowed,ownerAllowed} from './commercial.js';
+import {commercial,hostedIdentity,marketAllowed,ownerAllowed,publicMarket} from './commercial.js';
 import {handleMarket} from './api.js';
 import {normalizePathname} from './paths.js';
 
@@ -30,7 +30,7 @@ export function createSiteWorker({asset,auth}){
         return commercial(req,env,Date.now(),undefined,user,auth?(token,action)=>auth.verify(req,env,token,action):undefined);
       }
       if(['/api/config','/api/market','/api/levels','/api/market/stream','/api/market/trades'].includes(path)){
-        const canUsePrivate=env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'&&env.BTC_PUBLIC_KRAKEN_FEED!=='true';
+        const canUsePrivate=env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'&&!publicMarket(env);
         const allowed=await marketAllowed(req,env,Date.now(),canUsePrivate?await viewer():null);
         return path==='/api/market/stream'||path==='/api/market/trades'?handleTradeFallback(req,allowed):handleMarket(req,allowed);
       }

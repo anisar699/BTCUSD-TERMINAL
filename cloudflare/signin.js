@@ -54,6 +54,6 @@ document.getElementById('start-over').addEventListener('click',()=>{
 void loadAuthConfig().then(({guest})=>{
   if(guest){
     emailForm.hidden=true;
-    status.textContent='This is a guest preview. Open Demo to import a recording and use Replay.';
+    status.textContent='Market and Demo are available without signing in.';
   }else void protect(emailForm,'signin');
 }).catch(error=>{status.textContent=error.message;});

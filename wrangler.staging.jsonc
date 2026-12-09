@@ -21,7 +21,8 @@
   "vars": {
     "BTC_GUEST_PREVIEW": "true",
     "TURNSTILE_SITEKEY": "0x4AAAAAAGnEZtZ5X5Z2kXzj",
-    "ENABLE_KRAKEN_PREVIEW": "false",
+    "ENABLE_KRAKEN_PREVIEW": "true",
+    "BTC_FREE_KRAKEN_PREVIEW": "true",
     "BTC_SINGLE_DEVICE": "true",
     "BTC_CHECKOUT_HARD_OFF": "true"
   }

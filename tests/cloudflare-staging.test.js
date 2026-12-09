@@ -167,3 +167,12 @@ test('guest mode closes account routes without relying on mail or Turnstile sett
   assert.equal((await f.request('/api/account/trial',{confirm:true},session)).status,401);
   assert.equal((await f.request('/demo')).status,200);
 });
+
+test('the free Worker preview can enable market data without enabling accounts or checkout',async()=>{
+  const f=fixture();
+  Object.assign(f.env,{BTC_GUEST_PREVIEW:'true',ENABLE_KRAKEN_PREVIEW:'true',BTC_FREE_KRAKEN_PREVIEW:'true'});
+  assert.equal((await (await f.request('/api/config')).json()).liveEnabled,true);
+  assert.equal((await (await f.request('/api/plans')).json()).marketData,'public');
+  assert.equal((await f.request('/api/account')).status,401);
+  assert.equal((await (await f.request('/api/payment')).json()).mode,'off');
+});

@@ -2536,7 +2536,9 @@ import './style.css';
 
   const startup = new URLSearchParams(location.search);
   const isDemo = location.pathname.replace(/\/$/, '') === '/demo';
-  const recordingOnly = document.documentElement.dataset.demoSource === 'recording';
+  const krakenDemo = document.documentElement.dataset.demoSource === 'kraken';
+  const demoAnchor = Math.floor(Date.now()/1000);
+  const demoWindows = new Map(), demoRequests = new Set(), demoErrors = new Set();
   const restFrames = Object.fromEntries(TFK.map(tf => [tf, tf === '1D' ? tf : tf.toLowerCase()]));
   const snapshots = new Map();
   const contextRequests = new Map();
@@ -2664,7 +2666,7 @@ import './style.css';
     const url = new URL(location.href);
     url.searchParams.set('tf', restFrames[tf]);
     history.replaceState(history.state, '', url);
-    if (isDemo) { showDemo(); return; }
+    if (isDemo) { showDemo(); void getDemoWindow(tf); return; }
     S.tick = null;
     recompute(true);
     chartMessage('Loading ' + tf + ' Kraken candles…');
@@ -2686,7 +2688,25 @@ import './style.css';
 
   function demoSeries(tf) {
     if (recording) return recording.frame === restFrames[tf] ? recording.bars : [];
-    return recordingOnly ? [] : demoBars(restFrames[tf]);
+    return krakenDemo ? (demoWindows.get(tf) || []) : demoBars(restFrames[tf]);
+  }
+
+  async function getDemoWindow(tf) {
+    if (!krakenDemo || recording || demoWindows.has(tf) || demoRequests.has(tf)) return;
+    demoRequests.add(tf);
+    demoErrors.delete(tf);
+    if (tf === S.tf) showDemo();
+    try {
+      const snapshot = await getKrakenHistory(restFrames[tf], new AbortController());
+      const bars = barsAt(snapshot.bars, restFrames[tf], demoAnchor);
+      if (!bars.length) throw Error('No closed Kraken candles');
+      demoWindows.set(tf, bars);
+    } catch {
+      demoErrors.add(tf);
+    } finally {
+      demoRequests.delete(tf);
+      if (!recording) showDemo();
+    }
   }
 
   function showDemo() {
@@ -2701,7 +2721,7 @@ import './style.css';
     S.snapAt = last ? (last.t + step) * 1000 : null;
     S.tick = last ? {mid:last.c, ts:S.snapAt, pct:NaN} : null;
     S.demo = {label:replay ? 'Replay' : recording ? 'Recording' : 'Demo'};
-    const source = recording ? 'Imported BTC/USD recording' : recordingOnly ? 'No recording loaded' : 'Synthetic BTC/USD practice data';
+    const source = recording ? 'Imported BTC/USD recording' : krakenDemo ? 'Kraken Spot snapshot · closed candles' : 'Synthetic BTC/USD practice data';
     put('srcNote', source + ' · Not live');
     put('feedNote', source + (replay ? ' · Replay reveals candles up to the current step' : ' · Not live'));
     $('replayControls').hidden = !replay;
@@ -2713,13 +2733,16 @@ import './style.css';
     $('replaySlider').disabled = !all.length;
     put('replayPosition', cursor + ' / ' + all.length + (last ? ' · ' + crossTime(last.t) : ''));
     $('replayToggle').setAttribute('aria-pressed', String(replay));
-    $('replayToggle').disabled = recordingOnly && !all.length;
+    $('replayToggle').disabled = !all.length;
     candle.applyOptions({lastValueVisible:true, priceLineVisible:true});
     recompute(true);
     saTick();
     tickStatus();
     if (bars.length) { showChart(); if (needsFit) { fitRecent(); needsFit = false; } }
-    else if (recordingOnly && !recording) chartMessage('Import a BTC/USD recording to use Demo and Replay.');
+    else if (krakenDemo && !recording && !all.length) {
+      if (demoErrors.has(S.tf)) chartMessage('Kraken demo candles are temporarily unavailable. Try again or import a recording.', true);
+      else chartMessage('Loading a frozen window of closed Kraken candles…');
+    }
     else chartMessage(all.length ? 'Use Replay to reveal candles.' : 'This recording has no ' + S.tf + ' candles.');
     if (all.length) saApplyShow();
   }
@@ -2772,7 +2795,9 @@ import './style.css';
     if (isDemo) {
       S.src = 'snapshot';
       $('demoTools').hidden = false;
+      $('retryFeed').onclick = () => void getDemoWindow(S.tf);
       showDemo();
+      void getDemoWindow(S.tf);
       $('replayToggle').onclick = () => {
         stopReplay();
         replay = !replay;
@@ -2815,6 +2840,7 @@ import './style.css';
         replay = false;
         needsFit = true;
         showDemo();
+        void getDemoWindow(S.tf);
       };
     } else {
       S.src = 'kraken';

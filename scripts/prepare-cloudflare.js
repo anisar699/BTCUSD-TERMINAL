@@ -5,7 +5,7 @@ const out=new URL('../dist-cloudflare/',import.meta.url);
 const formPages=new Set(['account','trial','support']);
 const guest=process.argv.includes('--guest');
 const chart=new URL('index.html',out);
-await writeFile(chart,(await readFile(chart,'utf8')).replace('<html lang="en">','<html lang="en" data-demo-source="recording">'));
+await writeFile(chart,(await readFile(chart,'utf8')).replace('<html lang="en">','<html lang="en" data-demo-source="kraken">'));
 for(const page of ['account','trial','support','plans','commercial','legal','guide']){
   const file=new URL(page+'.html',out);
   let html=await readFile(file,'utf8');
@@ -16,19 +16,19 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
     .replace('Sites uses ChatGPT sign-in. The terminal stores a site-scoped account identifier, trial and access dates, and support tickets that you submit.','This staging site uses an emailed sign-in code. The terminal stores your email address, account identifier, trial and access dates, and support tickets that you submit.')
     .replace('The <a href="/terminal">Market chart</a> is public.','The <a href="/demo">Demo chart</a> is public.')
     .replace('<!-- BTC_OFFERINGS -->',renderPricing())
-    .replace('Explore the chart and Replay with practice candles.','Import a BTC/USD recording to explore the chart and Replay.')
+    .replace('Explore the chart and Replay with practice candles.','Explore a frozen window of closed Kraken candles, or import a BTC/USD recording.')
     .replace('Follow Kraken BTC/USD Spot in Market. Use Demo / Replay to practise on synthetic candles or import your own recording.','Market uses Kraken BTC/USD Spot when access is enabled. Import your own recording to use Demo and Replay.')
-    .replace('The separate demo uses practice or imported candles.','Demo and Replay use an imported recording.')
-    .replace('The public Market chart uses Kraken BTC/USD Spot. Demo and Replay use synthetic practice candles or recordings you import.','Market uses Kraken BTC/USD Spot when access is enabled. Demo and Replay use recordings you import.')
+    .replace('The separate demo uses practice or imported candles.','Demo and Replay use a frozen Kraken snapshot or a recording you import.')
+    .replace('The public Market chart uses Kraken BTC/USD Spot. Demo and Replay use synthetic practice candles or recordings you import.','Market uses Kraken BTC/USD Spot when access is enabled. Demo and Replay use a frozen Kraken snapshot or a recording you import.')
     .replace('Practice prices are not market quotes.','Imported recordings do not provide live market quotes.');
   if(page==='commercial'){
     html=html.replace(/    <div class="shot" data-demo-embed>[\s\S]*?\n    <\/div>\n/,'')
       .replace(/<section class="band">\s*<div class="wrap">\s*<h2>See it in action<\/h2>[\s\S]*?<\/section>\n/,'')
       .replace('Open live chart','Open Market chart')
       .replace('Practice in Replay using synthetic candles or import a BTC/USD recording.','Import a BTC/USD recording to step through it in Replay.')
-      .replace('The live chart is public during review and checkout is disabled.','Market access is restricted during staging. Checkout is disabled.')
-      .replace('Open the <a href="/terminal">live chart</a> without signing in.','Open <a href="/demo">Demo</a> and import a recording.')
-      .replace('to explore practice candles, import a recording or step through candles with Replay.','to import a recording and step through its candles with Replay.')
+      .replace('The live chart is public during review and checkout is disabled.','The public Market chart uses Kraken BTC/USD Spot. Checkout is disabled.')
+      .replace('Open the <a href="/terminal">live chart</a> without signing in.','Open the public <a href="/terminal">Market chart</a> or try a Kraken snapshot in <a href="/demo">Demo</a>.')
+      .replace('to explore practice candles, import a recording or step through candles with Replay.','to open a frozen window of closed Kraken candles, import a recording, or step through candles with Replay.')
       .replace('The public chart works on multiple devices. Protected checkout actions use one active browser, which you can switch in your account.','Demo works without sign-in. A new sign-in replaces the previous account session.');
   }
   if(guest){

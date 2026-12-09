@@ -26,8 +26,10 @@ export function formatAccount(row,now=Date.now()){
   return {state:row?.revoked?'revoked':expires>now?(row?.manual_until>now?'granted':'trial'):row?.trial_started_at?'expired':'demo',
     expiresAt:expires||null,trialUsed:Boolean(row?.trial_started_at),canStart:!row?.revoked&&!row?.trial_started_at&&!(row?.manual_until>now)};
 }
+export const publicMarket=env=>env.ENABLE_KRAKEN_PREVIEW==='true'&&
+  (env.BTC_FREE_KRAKEN_PREVIEW==='true'||(env.BTC_PUBLIC_KRAKEN_FEED==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'));
 export async function marketAllowed(req,env,now=Date.now(),viewer=hostedIdentity(req)){
-  if(env.BTC_PUBLIC_KRAKEN_FEED==='true'&&env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true')return true;
+  if(publicMarket(env))return true;
   if(!viewer||!env.DB||env.ENABLE_KRAKEN_PREVIEW!=='true'||env.BTC_COMMERCIAL_DATA_CLEARED!=='true')return false;
   try{
     const status=formatAccount(await getAccess(env.DB,viewer.id),now);
@@ -60,7 +62,7 @@ const plans={demo:{name:'Demo',status:'available'},trial:{name:'24-hour trial',s
   pro:{name:'Pro',status:'checkout_disabled',currency,offerings,settlement},marketData:'disabled',validation:'unvalidated'};
 export async function commercial(req,env,now=Date.now(),readPayment,viewer=hostedIdentity(req),verifyForm){
   const url=new URL(req.url),path=normalizePathname(url.pathname),method=req.method;
-  if(path==='/api/plans'&&method==='GET')return json({...plans,marketData:env.BTC_PUBLIC_KRAKEN_FEED==='true'&&env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'?'public':'restricted'});
+  if(path==='/api/plans'&&method==='GET')return json({...plans,marketData:publicMarket(env)?'public':'restricted'});
   const payment=paymentPolicy(env);
   if(path==='/api/payment'&&method==='GET'&&payment.mode==='off')return json({...payment,networks:[],orders:[]});
   if(method==='POST'&&((path==='/api/payment/order'&&!payment.enabled)||(path==='/api/payment/verify'&&!payment.settlementEnabled)))return error('Checkout and settlement are disabled. Do not send funds.',403);
@@ -113,7 +115,7 @@ export async function commercial(req,env,now=Date.now(),readPayment,viewer=hoste
       return result.meta?.changes===0?error('Daily ticket limit reached.',429):json({id:ticket},201);
     }
     if(path==='/api/owner'&&method==='GET'){
-      return json({marketPublic:env.BTC_PUBLIC_KRAKEN_FEED==='true'&&env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true',paymentsEnabled:payment.enabled,accounts:await many(db,'SELECT * FROM account_access ORDER BY created_at DESC LIMIT 100'),
+      return json({marketPublic:publicMarket(env),paymentsEnabled:payment.enabled,accounts:await many(db,'SELECT * FROM account_access ORDER BY created_at DESC LIMIT 100'),
         tickets:await many(db,'SELECT id, subject, body, user_id, created_at, status FROM support_ticket ORDER BY created_at DESC LIMIT 100'),
         events:await many(db,'SELECT action, object_id, created_at FROM owner_event ORDER BY created_at DESC LIMIT 30')});
     }

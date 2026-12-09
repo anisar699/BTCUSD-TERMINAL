@@ -13,7 +13,7 @@ export async function getKrakenHistory(frame, controller) {
 // A single selected-frame socket owns the book, trades and forming candle.
 // The independently fetched REST history is the authority for final candles.
 export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, monitorBackground}) {
-  let enabled = false, clockSkew = 0, frame, tag = 0, snapshot, error;
+  let enabled = false, clockSkew = 0, frame, tag = 0, snapshot, error, configRequest;
   let socket, relay, reconnect, retries = 0, request, poll, paint;
   let book, ohlc, tradeState, quote, started = 0, lastRelayAttempt = 0, lastPoll = 0;
 
@@ -175,15 +175,22 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     void refresh();
   }
 
-  const configStarted = Date.now();
-  requestJsonWithDeadline('/api/config?clock=1', new AbortController(), {timeout:9000}).then((config) => {
-    if (Number.isFinite(config.serverTime)) clockSkew = config.serverTime - (Date.now() + configStarted) / 2;
-    enabled = config.liveEnabled === true;
-    error = !enabled;
-    onAccess(enabled);
-    resume();
-    update();
-  }).catch(() => { error = true; onAccess(false); update(); });
+  function configure() {
+    if (configRequest) return configRequest;
+    const started = Date.now();
+    configRequest = requestJsonWithDeadline('/api/config?clock=1', new AbortController(), {timeout:9000}).then(config => {
+      if (Number.isFinite(config.serverTime)) clockSkew = config.serverTime - (Date.now() + started) / 2;
+      enabled = config.liveEnabled === true;
+      error = !enabled;
+      onAccess(enabled);
+      resume();
+      update();
+    }).catch(() => { error = true; onAccess(false); update(); })
+      .finally(() => { configRequest = null; });
+    return configRequest;
+  }
+  const retry = () => enabled ? refresh() : configure();
+  void configure();
   setInterval(refresh, 12_000);
   setInterval(() => { if (ready()) { update(); void fallback(); } }, 1000);
   document.addEventListener('visibilitychange', () => {
@@ -191,9 +198,9 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     else resume();
   });
   window.addEventListener('offline', () => { disconnect(); update(); });
-  window.addEventListener('online', resume);
+  window.addEventListener('online', () => enabled ? resume() : void configure());
 
-  return {now, refresh, select(next, cached) {
+  return {now, refresh:retry, select(next, cached) {
     if (frame === next) { void refresh(); return; }
     disconnect();
     frame = next;
