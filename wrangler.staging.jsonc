@@ -1,0 +1,28 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "btcusd-terminal",
+  "main": "src/cloudflare-worker.js",
+  "compatibility_date": "2026-12-03",
+  "keep_vars": true,
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist-cloudflare",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "btc-terminal-staging-db",
+    "database_id": "c5762ff0-d2be-4973-94b2-832b19ea43b7",
+    "migrations_dir": "./drizzle"
+  }],
+  "send_email": [{"name": "EMAIL"}],
+  "vars": {
+    "TURNSTILE_SITEKEY": "0x4AAAAAAGnEZtZ5X5Z2kXzj",
+    "ENABLE_KRAKEN_PREVIEW": "false",
+    "BTC_SINGLE_DEVICE": "true",
+    "BTC_CHECKOUT_HARD_OFF": "true"
+  }
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100f0c">
+  <link rel="icon" href="/btc.svg">
+  <link rel="stylesheet" href="/commercial.css">
+  <title>Sign in · BTC/USD Terminal</title>
+</head>
+<body class="identity">
+<main>
+  <a class="brand" href="/">
+    <span class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="24" height="24"></span>
+    <div><h1>BTC/USD Terminal</h1><p>Bitcoin spot chart and analysis</p></div>
+  </a>
+  <section class="card" aria-labelledby="login-title">
+    <h2 id="login-title">Sign in</h2>
+    <p class="lead">Enter your email for a one-time sign-in code.</p>
+    <p id="login-status" class="msg" role="status"></p>
+    <form id="email-form">
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <button class="btn gold block" type="submit" disabled>Send code</button>
+    </form>
+    <form id="code-form" hidden>
+      <label for="code">Six-digit code</label>
+      <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <button class="btn gold block" type="submit">Sign in</button>
+      <button class="btn block" type="button" id="start-over">Send a new code</button>
+    </form>
+  </section>
+  <p class="foot"><a href="/demo">Open Demo</a> · <a href="/help">Help</a></p>
+</main>
+<script type="module" src="/signin.js"></script>
+</body>
+</html>

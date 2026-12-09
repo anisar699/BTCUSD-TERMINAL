@@ -10,12 +10,12 @@ const uuidPattern=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const headers={'cache-control':'private, no-store','x-content-type-options':'nosniff'};
 const json=(value,status=200,cookie)=>Response.json(value,{status,headers:cookie?{...headers,'set-cookie':cookie}:headers});
 const error=(message,status)=>json({error:message},status);
-const identity=req=>{
+export const hostedIdentity=req=>{
   const id=req.headers.get('oai-authenticated-user-id'), email=req.headers.get('oai-authenticated-user-email');
   return id&&ownerIdPattern.test(id)&&email&&email.length<=254?{id,email:email.toLowerCase()}:null;
 };
 const isAdmin=(viewer,env)=>Boolean(viewer&&env.OWNER_EMAIL?.trim()&&viewer.email===env.OWNER_EMAIL.trim().toLowerCase());
-export const ownerAllowed=(req,env)=>isAdmin(identity(req),env);
+export const ownerAllowed=(req,env,viewer=hostedIdentity(req))=>isAdmin(viewer,env);
 const run=(db,q,...values)=>db.prepare(q).bind(...values);
 const one=(db,q,...v)=>run(db,q,...v).first();
 const many=async(db,q,...v)=>(await run(db,q,...v).all()).results;
@@ -26,9 +26,8 @@ export function formatAccount(row,now=Date.now()){
   return {state:row?.revoked?'revoked':expires>now?(row?.manual_until>now?'granted':'trial'):row?.trial_started_at?'expired':'demo',
     expiresAt:expires||null,trialUsed:Boolean(row?.trial_started_at),canStart:!row?.revoked&&!row?.trial_started_at&&!(row?.manual_until>now)};
 }
-export async function marketAllowed(req,env,now=Date.now()){
+export async function marketAllowed(req,env,now=Date.now(),viewer=hostedIdentity(req)){
   if(env.BTC_PUBLIC_KRAKEN_FEED==='true'&&env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true')return true;
-  const viewer=identity(req);
   if(!viewer||!env.DB||env.ENABLE_KRAKEN_PREVIEW!=='true'||env.BTC_COMMERCIAL_DATA_CLEARED!=='true')return false;
   try{
     const status=formatAccount(await getAccess(env.DB,viewer.id),now);
@@ -36,7 +35,7 @@ export async function marketAllowed(req,env,now=Date.now()){
     return env.BTC_SINGLE_DEVICE!=='true'||isAdmin(viewer,env)||(await deviceStatus(req,env.DB,viewer.id,now)).active;
   }catch{return false;}
 }
-async function requestJson(req){
+export async function requestJson(req){
   if(!(req.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return null;
   const reader=req.body?.getReader();
   if(!reader)return null;
@@ -59,13 +58,13 @@ const csvCell=v=>{
 };
 const plans={demo:{name:'Demo',status:'available'},trial:{name:'24-hour trial',status:'private_preview'},
   pro:{name:'Pro',status:'checkout_disabled',currency,offerings,settlement},marketData:'disabled',validation:'unvalidated'};
-export async function commercial(req,env,now=Date.now(),readPayment){
-  const url=new URL(req.url),path=normalizePathname(url.pathname),viewer=identity(req),method=req.method;
+export async function commercial(req,env,now=Date.now(),readPayment,viewer=hostedIdentity(req),verifyForm){
+  const url=new URL(req.url),path=normalizePathname(url.pathname),method=req.method;
   if(path==='/api/plans'&&method==='GET')return json({...plans,marketData:env.BTC_PUBLIC_KRAKEN_FEED==='true'&&env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'?'public':'restricted'});
   const payment=paymentPolicy(env);
   if(path==='/api/payment'&&method==='GET'&&payment.mode==='off')return json({...payment,networks:[],orders:[]});
   if(method==='POST'&&((path==='/api/payment/order'&&!payment.enabled)||(path==='/api/payment/verify'&&!payment.settlementEnabled)))return error('Checkout and settlement are disabled. Do not send funds.',403);
-  if(!viewer)return error('Sign in with ChatGPT first.',401);
+  if(!viewer)return error(verifyForm?'Sign in first.':'Sign in with ChatGPT first.',401);
   if(path.startsWith('/api/owner')&&!isAdmin(viewer,env))return error('Owner access required.',403);
   if(method!=='GET'&&method!=='POST')return error('Method not allowed.',405);
   if(method==='POST'&&(req.headers.get('origin')!==url.origin||
@@ -92,6 +91,7 @@ export async function commercial(req,env,now=Date.now(),readPayment){
     if(path==='/api/account/trial'&&method==='POST'){
       const input=await requestJson(req);
       if(input?.confirm!==true)return error('Confirm the trial first.',400);
+      if(verifyForm&&!await verifyForm(input.turnstileToken,'trial'))return error('Complete the security check again.',400);
       await run(db,`INSERT INTO account_access(user_id,created_at,trial_started_at,trial_expires_at)
         VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET trial_started_at=excluded.trial_started_at,
         trial_expires_at=excluded.trial_expires_at WHERE account_access.revoked=0 AND
@@ -105,6 +105,7 @@ export async function commercial(req,env,now=Date.now(),readPayment){
     if(path==='/api/support'&&method==='POST'){
       const input=await requestJson(req), subject=typeof input?.subject==='string'?input.subject.trim():'',body=typeof input?.body==='string'?input.body.trim():'';
       if(subject.length<3||subject.length>100||body.length<10||body.length>2000)return error('Enter a subject (3–100 chars) and message (10–2,000 chars).',400);
+      if(verifyForm&&!await verifyForm(input.turnstileToken,'support'))return error('Complete the security check again.',400);
       const ticket=crypto.randomUUID();
       const result=await run(db,`INSERT INTO support_ticket(id,user_id,subject,body,created_at)
         SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM support_ticket WHERE user_id=? AND created_at>=?)<5`,

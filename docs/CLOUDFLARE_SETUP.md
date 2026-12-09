@@ -1,25 +1,41 @@
-# Cloudflare setup for BTC/USD Terminal
+# Cloudflare staging for BTC/USD Terminal
 
-The GitHub repository holds the current ChatGPT Sites app. Use a dedicated BTC staging Worker and database for the Cloudflare port. The published Site uses ChatGPT Sites identity and currently stays on its existing URL. Checkout and settlement stay off through staging.
+The `cloudflare-staging` branch builds the fuller BTC Terminal for Cloudflare Workers. It reuses the chart, account, admin and support code and uses its own email sign-in and D1 database. `main` is currently the deployment branch for the original chart-only Cloudflare Worker. The public ChatGPT Sites app has its own deployment.
 
-## 1. Prepare the BTC resources
+## Local verification
 
-1. In Cloudflare, select the account you connected. Go to **Storage & databases → D1 SQL Database → Create database**. Suggested name `btc-terminal-staging-db`. Keep the database empty until the Cloudflare branch's migrations are ready. Copy the database name and ID from its overview. Both are configuration values.
-2. First use the staging Worker's `workers.dev` address. If you already own a BTC domain, add it with **Add a domain** in Cloudflare. Follow the DNS instructions for that BTC domain. Keep the custom domain unattached until staging passes. [Custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
-3. Once the staging hostname is known, go to **Turnstile → Add widget**. Choose **Managed**, add the BTC hostname and save the public site key. The Worker must validate tokens server-side. Set the secret directly in Cloudflare using **Worker → Settings → Variables and Secrets → Add → Secret**. [Turnstile setup](https://developers.cloudflare.com/turnstile/get-started/)
-4. When the BTC domain is active, open its **Email → Email Routing** page. Verify a BTC business inbox and route `support@<your-btc-domain>` to it. Free Worker email sending is limited to verified destination addresses, so verify the owner-notification inbox before testing admin email codes. [Email Routing](https://developers.cloudflare.com/email-service/get-started/route-emails/) · [Email pricing](https://developers.cloudflare.com/email-service/platform/pricing/)
+```sh
+npm ci
+npm test
+npm run build:site
+npm run build:cloudflare
+npx wrangler deploy --dry-run --config wrangler.staging.jsonc
+npx wrangler d1 migrations apply DB --local --config wrangler.staging.jsonc
+npx wrangler dev --local --config wrangler.staging.jsonc
+```
 
-Use the new BTC resources for each binding and route. Keep API tokens, Turnstile secrets, admin credentials, email credentials and wallet keys in their own settings. Share only the staging D1 name and ID, chosen public hostname and public Turnstile site key when available.
+The staging build puts static files in `dist-cloudflare/` and uses `src/cloudflare-worker.js`. The staging Wrangler config points at the existing BTC Worker `btcusd-terminal`, the dedicated database `btc-terminal-staging-db` and the Managed Turnstile widget for the staging hostname. Demo and Replay use recordings imported into the browser. The build has no default recording. Market access and settlement start off. Checkout and settlement are hard-disabled in the Cloudflare staging entry point.
 
-## 2. Connect Workers Builds after the Cloudflare branch is ready
+## Prepare email and staging secrets
 
-The current `wrangler.jsonc` points to the early chart-only Cloudflare Worker. The complete build is `npm run build:site`, which packages a Worker for ChatGPT Sites. The Cloudflare port needs to supply a standalone Worker entry point and build command, trusted account and admin sessions, a BTC D1 binding and migrations, and Turnstile validation. Configure Workers Builds once the branch supplies those pieces and passes local Worker tests.
+1. Add a domain dedicated to BTC to the same Cloudflare account. Open **Email Service → Email Sending** and complete the DNS verification for the sender domain. Under **Verified destination addresses**, verify the business inbox used for the owner and any invited test users. Workers Free sends only to verified destinations. The chart and Demo host can use `workers.dev` while the mail sender uses the verified domain. [Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) · [Verified destinations](https://developers.cloudflare.com/email-service/configuration/destination-addresses/)
+2. Open the BTC Worker and go to **Settings → Variables and Secrets → Add**. Configure these in the dashboard. Put private values in **Secret** entries.
 
-1. Go to **Workers & Pages → Create → Import a repository**. Authorize access to `anisar699/BTCUSD-TERMINAL` and select it.
-2. Select the verified Cloudflare staging branch as this staging Worker's deploy branch. Use the Worker name, build command and deploy command documented by that branch. The name in Wrangler must match the one in the dashboard. Workers Builds deploys when changes are pushed to the connected deployment branch. [Workers Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
-3. Review **Settings → Bindings** before the first deployment. The Worker must point to the BTC staging D1 database. Set runtime secrets under **Settings → Variables and Secrets**. Apply the migrations to the staging database before exercising any account flows. Set `BTC_CHECKOUT_HARD_OFF` to `true` as a runtime variable and keep market access behind its data-rights gate.
-4. Verify the staging URL with desktop and mobile browsers. Check the landing page, chart, Demo, sign-in, trial, one-device switching, admin and support. Confirm data-source labels, checkout and settlement status, and server-side account access. Test real Kraken market delivery and use recorded market data publicly only after the relevant permissions are confirmed.
+   | Name | Value |
+   | --- | --- |
+   | `TURNSTILE_SECRET` | Secret key from the BTC Terminal Staging Turnstile widget |
+   | `BTC_AUTH_SECRET` | A new unique random value with at least 32 characters. You can generate it locally with `openssl rand -hex 32`. |
+   | `OWNER_EMAIL` | The verified inbox for the owner login and admin access |
+   | `BTC_EMAIL_FROM` | A verified sending address on the BTC email domain |
+   | `BTC_SIGNIN_EMAILS` | Optional comma-separated verified test addresses. With this unset, only the owner can receive a sign-in code. |
 
-## 3. Attach the production domain after staging passes
+   Sign-in stays unavailable until the required settings exist. The code expires after ten minutes and a new login replaces the previous session. Guest access to Demo uses no account data. The Cloudflare owner role comes from a verified email session. [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+3. An owner can configure inbound support mail separately through **Email Service → Email Routing** on the BTC zone. The staging site's support form stores tickets in D1 for review in the admin inbox. [Email Routing](https://developers.cloudflare.com/email-service/get-started/route-emails/)
 
-Create the production BTC Worker, D1 database and site configuration separately from staging. Set production secrets in that Worker's dashboard. Connect the approved production branch. In the production Worker open **Settings → Domains & Routes → Add → Custom Domain** and choose the BTC domain. Verify HTTPS, account flows, Kraken transport and checkout status on the new URL before sending users there. Keep the payment gate closed until data rights and payment readiness are confirmed. [Custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+## Deploy the branch when it is approved for staging
+
+1. In the BTC Worker select **Settings → Builds**. Set the deployment branch to `cloudflare-staging` on `anisar699/BTCUSD-TERMINAL`, root directory `/`, build command `npm run build:cloudflare` and deploy command `npx wrangler deploy --config wrangler.staging.jsonc`. Save this only when ready to replace the current chart-only Worker at the same staging URL. [Workers Builds settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+2. Apply migrations to the verified BTC staging D1 only. From the approved checkout, use `npx wrangler d1 migrations apply DB --remote --config wrangler.staging.jsonc` using the BTC account. The four migrations create the access, payment, device and sign-in tables. [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/)
+3. Verify the Worker at its `workers.dev` URL. Use a verified owner inbox for a real sign-in code and a second verified test inbox for trial, one-device switching and support. Check that Demo asks for an imported recording and `/api/payment` reports `mode: off`. Market data access and a public recording need Kraken rights clearance before enablement.
+
+For production, use a separate BTC Worker and D1 database with separate secrets. Attach the BTC hostname after staging passes via **Worker → Settings → Domains & Routes → Add → Custom Domain**. [Custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)

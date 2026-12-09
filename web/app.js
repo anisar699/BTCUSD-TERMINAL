@@ -2536,6 +2536,7 @@ import './style.css';
 
   const startup = new URLSearchParams(location.search);
   const isDemo = location.pathname.replace(/\/$/, '') === '/demo';
+  const recordingOnly = document.documentElement.dataset.demoSource === 'recording';
   const restFrames = Object.fromEntries(TFK.map(tf => [tf, tf === '1D' ? tf : tf.toLowerCase()]));
   const snapshots = new Map();
   const contextRequests = new Map();
@@ -2685,7 +2686,7 @@ import './style.css';
 
   function demoSeries(tf) {
     if (recording) return recording.frame === restFrames[tf] ? recording.bars : [];
-    return demoBars(restFrames[tf]);
+    return recordingOnly ? [] : demoBars(restFrames[tf]);
   }
 
   function showDemo() {
@@ -2700,7 +2701,7 @@ import './style.css';
     S.snapAt = last ? (last.t + step) * 1000 : null;
     S.tick = last ? {mid:last.c, ts:S.snapAt, pct:NaN} : null;
     S.demo = {label:replay ? 'Replay' : recording ? 'Recording' : 'Demo'};
-    const source = recording ? 'Imported BTC/USD recording' : 'Synthetic BTC/USD practice data';
+    const source = recording ? 'Imported BTC/USD recording' : recordingOnly ? 'No recording loaded' : 'Synthetic BTC/USD practice data';
     put('srcNote', source + ' · Not live');
     put('feedNote', source + (replay ? ' · Replay reveals candles up to the current step' : ' · Not live'));
     $('replayControls').hidden = !replay;
@@ -2712,11 +2713,13 @@ import './style.css';
     $('replaySlider').disabled = !all.length;
     put('replayPosition', cursor + ' / ' + all.length + (last ? ' · ' + crossTime(last.t) : ''));
     $('replayToggle').setAttribute('aria-pressed', String(replay));
+    $('replayToggle').disabled = recordingOnly && !all.length;
     candle.applyOptions({lastValueVisible:true, priceLineVisible:true});
     recompute(true);
     saTick();
     tickStatus();
     if (bars.length) { showChart(); if (needsFit) { fitRecent(); needsFit = false; } }
+    else if (recordingOnly && !recording) chartMessage('Import a BTC/USD recording to use Demo and Replay.');
     else chartMessage(all.length ? 'Use Replay to reveal candles.' : 'This recording has no ' + S.tf + ' candles.');
     if (all.length) saApplyShow();
   }

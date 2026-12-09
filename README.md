@@ -18,4 +18,4 @@ Market uses Kraken BTC/USD Spot. Demo starts with clearly labelled practice cand
 
 ## Cloudflare
 
-The standalone Cloudflare port needs its own Worker configuration, authentication and D1 database. The [Cloudflare setup guide](docs/CLOUDFLARE_SETUP.md) covers dashboard preparation, staging and launch.
+The `cloudflare-staging` branch builds the standalone Cloudflare Worker with `npm run build:cloudflare`. The [Cloudflare setup guide](docs/CLOUDFLARE_SETUP.md) covers local verification, email sign-in, staging and launch.

@@ -1,0 +1,54 @@
+import {handleTradeFallback} from './kraken-relay.js';
+import {commercial,hostedIdentity,marketAllowed,ownerAllowed} from './commercial.js';
+import {handleMarket} from './api.js';
+import {normalizePathname} from './paths.js';
+
+const routes=new Map([
+  ['/','/commercial.html'],['/terminal','/index.html'],['/demo','/index.html'],['/plans','/plans.html'],
+  ['/account','/account.html'],['/login','/account.html'],['/trial','/trial.html'],['/support','/support.html'],['/help','/support.html'],
+  ['/admin','/owner.html'],['/pay','/checkout.html'],['/research','/research.html'],['/legal','/legal.html'],['/guide','/guide.html'],
+]);
+const commerce=new Set(['/api/plans','/api/account','/api/account/trial','/api/account/device','/api/support','/api/owner','/api/owner/access','/api/owner/ticket','/api/owner/export.csv','/api/owner/payment-wallets','/api/payment','/api/payment/order','/api/payment/verify']);
+const headerBase={'x-content-type-options':'nosniff','referrer-policy':'same-origin',
+  'content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://ws.kraken.com; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"};
+const challengeOrigin='https://challenges.cloudflare.com';
+const lockedFiles=new Set(['/owner.html','/research.html']);
+const signupRedirect=(path,standalone)=> (standalone?'/login':'/signin-with-chatgpt')+'?return_to='+encodeURIComponent(path);
+
+export function createSiteWorker({asset,auth}){
+  const headers=auth?{...headerBase,'content-security-policy':headerBase['content-security-policy']
+    .replace("script-src 'self'", "script-src 'self' "+challengeOrigin)
+    .replace("connect-src 'self'", "connect-src 'self' "+challengeOrigin)
+    +'; frame-src '+challengeOrigin}:headerBase;
+  return {
+    async fetch(req,env){
+      const url=new URL(req.url),path=normalizePathname(url.pathname);
+      const viewer=()=>auth?auth.viewer(req,env):hostedIdentity(req);
+      if(auth&&path.startsWith('/api/auth/'))return auth.handle(req,env,path);
+      if(commerce.has(path)){
+        const user=auth&&req.method==='GET'&&['/api/plans','/api/payment'].includes(path)?null:await viewer();
+        return commercial(req,env,Date.now(),undefined,user,auth?(token,action)=>auth.verify(req,env,token,action):undefined);
+      }
+      if(['/api/config','/api/market','/api/levels','/api/market/stream','/api/market/trades'].includes(path)){
+        const canUsePrivate=env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'&&env.BTC_PUBLIC_KRAKEN_FEED!=='true';
+        const allowed=await marketAllowed(req,env,Date.now(),canUsePrivate?await viewer():null);
+        return path==='/api/market/stream'||path==='/api/market/trades'?handleTradeFallback(req,allowed):handleMarket(req,allowed);
+      }
+      if(req.method!=='GET'&&req.method!=='HEAD')return new Response('Method not allowed',{status:405,headers});
+      if(auth&&path==='/signin-with-chatgpt')return Response.redirect(url.origin+signupRedirect(url.searchParams.get('return_to')||'/account',true),302);
+      const file=auth&&path==='/login'?'/signin.html':routes.get(path)||path;
+      if(lockedFiles.has(file)){
+        const user=await viewer();
+        if((auth&&!user)||(file==='/owner.html'&&!auth&&!req.headers.get('oai-authenticated-user-id')))
+          return Response.redirect(url.origin+signupRedirect(file==='/owner.html'?'/admin':'/research',Boolean(auth)),302);
+        if(!ownerAllowed(req,env,user))return new Response('Owner access required.',{status:403,headers:{...headers,'cache-control':'private, no-store'}});
+      }
+      const response=await asset(file,req,env);
+      if(!response)return new Response('Page not found. Return to the BTC Terminal home page.',{status:404,headers});
+      const responseHeaders=new Headers(response.headers);
+      for(const [key,value] of Object.entries(headers))responseHeaders.set(key,value);
+      responseHeaders.set('cache-control',file.startsWith('/assets/')?'private, max-age=86400, immutable':'private, no-store');
+      return new Response(req.method==='HEAD'?null:response.body,{status:response.status,headers:responseHeaders});
+    }
+  };
+}

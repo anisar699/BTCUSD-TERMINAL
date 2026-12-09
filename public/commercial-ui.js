@@ -26,18 +26,25 @@ async function account(){
       x.canStart?'Your account is eligible for a free 24-hour trial.':'You can open the public chart or use Demo / Replay.');
     el('trial-form').hidden=!x.canStart;el('owner-link').hidden=!x.owner;el('sign-in').hidden=true;
     if(el('device-panel'))el('device-panel').hidden=false;
+    if(el('sign-out'))el('sign-out').hidden=false;
   }catch(e){
     text('account-state',e.status===401?'':'Account unavailable');
     text('account-detail',e.status===401?'':e.message);
     el('sign-in').hidden=e.status!==401;el('trial-form').hidden=true;el('owner-link').hidden=true;
     if(el('device-panel'))el('device-panel').hidden=true;
+    if(el('sign-out'))el('sign-out').hidden=true;
   }
 }
 if(el('trial-form')){
   el('trial-form').onsubmit=async e=>{
-    e.preventDefault();const button=e.submitter;button.disabled=true;
-    try{await api('/api/account/trial',{confirm:true});await account();}
-    catch(error){text('account-detail',error.message);}finally{button.disabled=false;}
+    e.preventDefault();const button=e.submitter,form=e.currentTarget,token=form.elements.turnstileToken;
+    if(token&&!token.value)return;
+    button.disabled=true;
+    try{await api('/api/account/trial',{confirm:true,turnstileToken:token?.value});await account();}
+    catch(error){text('account-detail',error.message);}finally{
+      if(token)form.dispatchEvent(new Event('btc-reset-turnstile'));
+      else button.disabled=false;
+    }
   };
   void account();
 }
@@ -54,13 +61,18 @@ async function support(message=''){
 }
 if(el('support-form')){
   el('support-form').onsubmit=async e=>{
-    e.preventDefault();const button=e.submitter;button.disabled=true;
+    e.preventDefault();const button=e.submitter,form=e.currentTarget,token=form.elements.turnstileToken;
+    if(token&&!token.value)return;
+    button.disabled=true;
     try{
-      const x=await api('/api/support',Object.fromEntries(new FormData(e.target)));
+      const x=await api('/api/support',Object.fromEntries(new FormData(form)));
       const message='Ticket created: '+x.id;
       e.target.reset();text('support-status',message);await support(message);
     }
-    catch(error){text('support-status',error.message);}finally{button.disabled=false;}
+    catch(error){text('support-status',error.message);}finally{
+      if(token)form.dispatchEvent(new Event('btc-reset-turnstile'));
+      else button.disabled=false;
+    }
   };
   void support();
 }
@@ -219,3 +231,10 @@ if(el('device-panel')){
   };
   void refreshDevice();
 }
+
+if(el('sign-out'))el('sign-out').onclick=async event=>{
+  const button=event.currentTarget;
+  button.disabled=true;
+  try{await api('/api/auth/logout',{});location.assign('/login');}
+  catch(error){text('account-detail',error.message);button.disabled=false;}
+};

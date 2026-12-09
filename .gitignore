@@ -5,3 +5,4 @@ dist/
 .env*
 !*.example
 .dist-commercial-tmp/
+dist-cloudflare/
