@@ -28,10 +28,19 @@
   <section id="recording">
     <h2>Recording format</h2>
     <p>Import UTF-8 JSON with the pair <code>BTC/USD</code>, one supported timeframe and 5–2,000 closed OHLC bars. Timestamps are aligned UTC Unix seconds in increasing order. Files stay in your browser.</p>
-    <pre>{"pair":"BTC/USD","frame":"5m","bars":[
-  {"time":1767225600,"open":100000,"high":100050,
-   "low":99950,"close":100020,"volume":1,"final":true}
-]}</pre>
+    <pre>{
+  "pair": "BTC/USD",
+  "frame": "5m",
+  "bars": [{
+    "time": 1767225600,
+    "open": 100000,
+    "high": 100050,
+    "low": 99950,
+    "close": 100020,
+    "volume": 1,
+    "final": true
+  }]
+}</pre>
     <p>The example shows one row. A usable file needs at least five. Candles marked open and candles that have not yet closed are rejected.</p>
   </section>
   <section id="overlays">
