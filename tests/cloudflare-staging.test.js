@@ -161,7 +161,7 @@ test('guest mode closes account routes without relying on mail or Turnstile sett
   const session=await f.signIn(owner);
   f.env.BTC_GUEST_PREVIEW='true';
   const auth=await (await f.request('/api/auth/config')).json();
-  assert.deepEqual(auth,{ready:false,guest:true,siteKey:null,ownerReady:false});
+  assert.deepEqual(auth,{ready:false,guest:true,siteKey:null,ownerReady:false,inviteEnabled:false});
   assert.equal((await f.request('/api/auth/start',{email:owner,turnstileToken:f.token('signin')})).status,503);
   assert.equal(f.sent.length,1);
   assert.equal((await f.request('/api/owner',undefined,session)).status,401);
@@ -226,4 +226,39 @@ test('the scheduled Kraken archive preserves closed candles and supports private
   const ownerSession=await f.signIn(owner);
   const csv=await f.request('/api/owner/history.csv?frame=1m',undefined,ownerSession);
   assert.equal(await csv.text(),`time,open,high,low,close,volume\n${start},100,103,99,102,0.5`);
+});
+
+test('owner-issued free keys enable regular accounts without email or payments, and can be disabled',async()=>{
+  const f=fixture();
+  delete f.env.EMAIL;
+  delete f.env.TURNSTILE_SECRET;
+  const ownerKey=crypto.randomUUID().replaceAll('-','').repeat(2);
+  Object.assign(f.env,{BTC_GUEST_PREVIEW:'true',BTC_FREE_INVITES:'true',BTC_OWNER_KEY:ownerKey});
+  const session=response=>({cookie:response.headers.get('set-cookie').split(';')[0]});
+  const ownerSession=session(await f.request('/api/auth/owner',{key:ownerKey}));
+  const path='/api/owner/invites';
+  assert.equal((await f.request(path,{action:'create',label:'Tester'},{})).status,401);
+  assert.equal((await f.request(path,{action:'create',label:'Tester'},{...ownerSession,origin:'https://other.example.test'})).status,403);
+  const created=await f.request(path,{action:'create',label:'Test reader'},ownerSession);
+  assert.equal(created.status,201);
+  const {key,id}=await created.json();
+  assert.match(key,/^[a-f0-9]{64}$/);
+  const list=(await (await f.request(path,undefined,ownerSession)).json()).keys;
+  assert.equal(list[0].label,'Test reader');
+  assert.equal(list[0].user_id,id);
+  assert.equal('access_hash' in list[0],false);
+  const before=session(await f.request('/api/auth/invite',{key}));
+  const tester=session(await f.request('/api/auth/invite',{key}));
+  assert.equal((await f.request('/api/account',undefined,before)).status,401);
+  assert.equal((await f.request(path,undefined,tester)).status,403);
+  const trial=await f.request('/api/account/trial',{confirm:true},tester);
+  assert.equal((await trial.json()).state,'trial');
+  const ticket={subject:'Replay question',body:'How can I import a recording?'};
+  assert.equal((await f.request('/api/support',ticket,tester)).status,201);
+  assert.equal((await (await f.request('/api/owner',undefined,ownerSession)).json()).tickets[0].subject,ticket.subject);
+  assert.equal((await f.request(path,{action:'disable',id},ownerSession)).status,200);
+  assert.equal((await f.request('/api/account',undefined,tester)).status,401);
+  assert.equal((await f.request('/api/auth/invite',{key})).status,401);
+  assert.equal((await (await f.request('/api/payment')).json()).mode,'off');
+  assert.equal(f.sent.length,0);
 });

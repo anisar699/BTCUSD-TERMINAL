@@ -64,6 +64,19 @@ ownerForm.addEventListener('submit',async event=>{
     event.submitter.disabled=false;
   }
 });
+const inviteForm=document.getElementById('invite-form');
+inviteForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=event.submitter;
+  button.disabled=true;
+  try{
+    await auth('invite',{key:inviteForm.elements.key.value.trim()});
+    location.assign(destination);
+  }catch(error){
+    status.textContent=error.message;
+    button.disabled=false;
+  }
+});
 const generated=document.getElementById('generated-key');
 const copy=document.getElementById('copy-key');
 document.getElementById('generate-key').onclick=()=>{
@@ -74,13 +87,14 @@ copy.onclick=async()=>{
   try{await navigator.clipboard.writeText(generated.value);status.textContent='Key copied. Save it only in the Worker and your password manager.';}
   catch{generated.type='text';generated.select();}
 };
-void loadAuthConfig().then(({guest,ownerReady})=>{
+void loadAuthConfig().then(({guest,ownerReady,inviteEnabled})=>{
   if(isOwner){
     document.getElementById('login-title').textContent='Owner sign-in';
     ownerForm.hidden=!ownerReady;
     document.getElementById('owner-setup').hidden=ownerReady;
     if(!ownerReady)status.textContent='Set up owner access once to use the admin dashboard.';
   }else if(guest){
+    inviteForm.hidden=!inviteEnabled;
     status.textContent='Market and Demo are available without signing in.';
   }else{
     document.getElementById('signin-lead').hidden=false;

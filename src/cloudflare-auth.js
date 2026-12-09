@@ -5,6 +5,8 @@ const minute=60_000;
 const sessionSeconds=30*24*60*60;
 const cookieName='__Host-btc-session';
 const ownerCookieName='__Host-btc-owner';
+const inviteCookieName='__Host-btc-invite';
+const inviteTerm=30*24*60*minute;
 const ownerSessionSeconds=12*60*60;
 const tokenPattern=/^[a-f0-9]{64}$/;
 const formActions=new Set(['signin','trial','support']);
@@ -30,6 +32,7 @@ const sameHash=(left,right)=>{
   return different===0;
 };
 const guestsOnly=env=>env.BTC_GUEST_PREVIEW==='true';
+const invitesOn=env=>Boolean(env.BTC_FREE_INVITES==='true'&&ownerKey(env)&&env.DB);
 const configured=env=>Boolean(!guestsOnly(env)&&env.DB&&env.TURNSTILE_SITEKEY&&env.TURNSTILE_SECRET&&env.BTC_AUTH_SECRET?.length>=32&&
   address(env.BTC_EMAIL_FROM)&&address(env.OWNER_EMAIL)&&typeof env.EMAIL?.send==='function');
 const eligible=(email,env)=>email===address(env.OWNER_EMAIL)||
@@ -127,8 +130,68 @@ async function loginOwner(req,env,data,now){
     ON CONFLICT(singleton) DO UPDATE SET token_hash=excluded.token_hash,key_hash=excluded.key_hash,expires_at=excluded.expires_at`,
     await hash(token),keyHash,now+ownerSessionSeconds*1000).run();
   await statement(env.DB,'DELETE FROM signin_limit WHERE expires_at<=?',now).run();
-  return reply({signedIn:true,owner:true},200,sessionCookie(token,ownerSessionSeconds,ownerCookieName));
+  const response=reply({signedIn:true,owner:true},200,sessionCookie(token,ownerSessionSeconds,ownerCookieName));
+  response.headers.append('set-cookie',sessionCookie('',0,inviteCookieName));
+  response.headers.append('set-cookie',sessionCookie('',0));
+  return response;
 }
+
+async function loginInvite(req,env,data,now){
+  if(!invitesOn(env))return problem('Free access keys are unavailable.',503);
+  if(typeof data.key!=='string'||!tokenPattern.test(data.key))return problem('Enter the 64-character access key.',400);
+  const ip=req.headers.get('cf-connecting-ip')||'local';
+  const scope=await digest(ownerKey(env),'invite:'+ip);
+  if(!await take(env.DB,scope,now,30))return problem('Too many requests. Try again in an hour.',429);
+  const token=random();
+  const ttl=ownerSessionSeconds*1000;
+  const result=await statement(env.DB,`UPDATE btc_access_key SET token_hash=?,session_ends=MIN(expires_at,?)
+    WHERE access_hash=? AND disabled=0 AND expires_at>?`,await hash(token),now+ttl,await hash(data.key),now).run();
+  if(result.meta?.changes!==1)return problem('This access key is invalid, disabled, or expired.',401);
+  const response=reply({signedIn:true},200,sessionCookie(token,ownerSessionSeconds,inviteCookieName));
+  response.headers.append('set-cookie',sessionCookie('',0,ownerCookieName));
+  response.headers.append('set-cookie',sessionCookie('',0));
+  return response;
+}
+
+async function ownerInvites(req,env,ownerId,now){
+  if(!invitesOn(env))return problem('Free access keys are unavailable.',503);
+  if(req.method==='GET'){
+    const rows=await statement(env.DB,`SELECT user_id,label,created_at,expires_at,disabled
+      FROM btc_access_key ORDER BY created_at DESC LIMIT ?`,100).all();
+    return reply({keys:rows.results});
+  }
+  if(req.method!=='POST')return problem('Use GET or POST.',405);
+  if(!sameOrigin(req))return problem('Use the form on this site.',403);
+  const data=await requestJson(req);
+  if(!data)return problem('Invalid form.',400);
+  if(data.action==='disable'){
+    if(typeof data.id!=='string'||!/^[a-f0-9-]{36}$/.test(data.id))return problem('Invalid account.',400);
+    const existing=await statement(env.DB,'SELECT user_id FROM btc_access_key WHERE user_id=?',data.id).first();
+    if(!existing)return problem('Account not found.',404);
+    await env.DB.batch([
+      statement(env.DB,'UPDATE btc_access_key SET disabled=1,token_hash=NULL,session_ends=NULL WHERE user_id=?',data.id),
+      statement(env.DB,'UPDATE account_access SET revoked=1,manual_until=NULL WHERE user_id=?',data.id),
+      statement(env.DB,'INSERT INTO owner_event(id,admin_id,action,object_id,created_at) VALUES(?,?,?,?,?)',
+        crypto.randomUUID(),ownerId,'key_disabled',data.id,now)
+    ]);
+    return reply({disabled:true});
+  }
+  const label=typeof data.label==='string'?data.label.trim():'';
+  if(data.action!=='create'||label.length<2||label.length>64)return problem('Enter a label of 2–64 characters.',400);
+  if(!await take(env.DB,'owner-issue',now,30))return problem('Hourly access-key limit reached.',429);
+  const key=random(),id=crypto.randomUUID(),expiresAt=now+inviteTerm;
+  await env.DB.batch([
+    statement(env.DB,'INSERT INTO btc_access_key(user_id,label,access_hash,created_at,expires_at) VALUES(?,?,?,?,?)',
+      id,label,await hash(key),now,expiresAt),
+    statement(env.DB,'INSERT INTO account_access(user_id,created_at) VALUES(?,?)',id,now),
+    statement(env.DB,'INSERT INTO owner_event(id,admin_id,action,object_id,created_at) VALUES(?,?,?,?,?)',
+      crypto.randomUUID(),ownerId,'key_created',id,now)
+  ]);
+  return reply({id,key,expiresAt},201);
+}
+
+const sameOrigin=req=>req.headers.get('origin')===new URL(req.url).origin&&
+  (!req.headers.has('sec-fetch-site')||req.headers.get('sec-fetch-site')==='same-origin');
 
 export function createCloudflareAuth({fetcher=fetch,clock=Date.now}={}){
   async function viewer(req,env){
@@ -141,6 +204,12 @@ export function createCloudflareAuth({fetcher=fetch,clock=Date.now}={}){
           WHERE singleton=1 AND token_hash=? AND key_hash=? AND expires_at>?`,await hash(adminToken),await hash(key),clock()).first();
         if(admin)return {id:'btc-owner',owner:true};
       }
+      const invited=sessionToken(req,inviteCookieName);
+      if(invited&&invitesOn(env)){
+        const row=await statement(env.DB,`SELECT user_id FROM btc_access_key WHERE token_hash=?
+          AND disabled=0 AND expires_at>? AND session_ends>?`,await hash(invited),clock(),clock()).first();
+        if(row)return {id:row.user_id,invite:true};
+      }
       if(!token||guestsOnly(env))return null;
       const row=await statement(env.DB,'SELECT id,email FROM signin_account WHERE token_hash=? AND expires_at>?',
         await hash(token),clock()).first();
@@ -149,29 +218,35 @@ export function createCloudflareAuth({fetcher=fetch,clock=Date.now}={}){
   }
   return {
     viewer,
+    async ownerInvites(req,env,ownerId){
+      try{return await ownerInvites(req,env,ownerId,clock());}
+      catch{return problem('Access keys are temporarily unavailable.',503);}
+    },
     verify:(req,env,token,action)=>verifyTurnstile(req,env,token,action,fetcher),
     async handle(req,env,path){
       if(path==='/api/auth/config'&&req.method==='GET')
-        return reply(guestsOnly(env)?{ready:false,guest:true,siteKey:null,ownerReady:Boolean(ownerKey(env)&&env.DB)}:
-          {ready:configured(env),siteKey:env.TURNSTILE_SITEKEY??null,ownerReady:Boolean(ownerKey(env)&&env.DB)});
-      if(!['/api/auth/start','/api/auth/verify','/api/auth/logout','/api/auth/owner'].includes(path))return problem('Not found.',404);
+        return reply(guestsOnly(env)?{ready:false,guest:true,siteKey:null,ownerReady:Boolean(ownerKey(env)&&env.DB),inviteEnabled:invitesOn(env)}:
+          {ready:configured(env),siteKey:env.TURNSTILE_SITEKEY??null,ownerReady:Boolean(ownerKey(env)&&env.DB),inviteEnabled:invitesOn(env)});
+      if(!['/api/auth/start','/api/auth/verify','/api/auth/logout','/api/auth/owner','/api/auth/invite'].includes(path))return problem('Not found.',404);
       if(req.method!=='POST')return problem('Use POST.',405);
-      if(req.headers.get('origin')!==new URL(req.url).origin||
-        (req.headers.has('sec-fetch-site')&&req.headers.get('sec-fetch-site')!=='same-origin'))
+      if(!sameOrigin(req))
         return problem('Use the form on this site.',403);
       if(['/api/auth/start','/api/auth/verify'].includes(path)&&!configured(env))return problem('Email sign-in is not configured yet.',503);
       try{
         if(path==='/api/auth/logout'){
-          const admin=sessionToken(req,ownerCookieName),token=sessionToken(req);
+          const admin=sessionToken(req,ownerCookieName),invited=sessionToken(req,inviteCookieName),token=sessionToken(req);
           if(admin&&env.DB)await statement(env.DB,'DELETE FROM btc_owner_session WHERE singleton=1 AND token_hash=?',await hash(admin)).run();
+          if(invited&&env.DB)await statement(env.DB,'UPDATE btc_access_key SET token_hash=NULL,session_ends=NULL WHERE token_hash=?',await hash(invited)).run();
           if(token&&env.DB)await statement(env.DB,'UPDATE signin_account SET token_hash=NULL,expires_at=NULL WHERE token_hash=?',await hash(token)).run();
           const response=reply({signedIn:false},200,sessionCookie('',0));
           response.headers.append('set-cookie',sessionCookie('',0,ownerCookieName));
+          response.headers.append('set-cookie',sessionCookie('',0,inviteCookieName));
           return response;
         }
         const data=await requestJson(req);
         if(!data)return problem('Invalid form.',400);
         if(path==='/api/auth/owner')return await loginOwner(req,env,data,clock());
+        if(path==='/api/auth/invite')return await loginInvite(req,env,data,clock());
         return path==='/api/auth/start'?await start(req,env,data,clock(),fetcher):await finish(env,data,clock());
       }catch{
         return problem('Sign-in is temporarily unavailable.',503);

@@ -38,15 +38,16 @@ export function createSiteWorker({asset,auth}){
         indexable.map(route=>'- '+url.origin+route).join('\n')+'\n',
         {headers:{'content-type':'text/plain; charset=utf-8'}});
       if(auth&&path.startsWith('/api/auth/'))return auth.handle(req,env,path);
-      if(auth&&['/api/owner/history','/api/owner/history.csv'].includes(path)){
+      if(auth&&['/api/owner/history','/api/owner/history.csv','/api/owner/invites'].includes(path)){
         const user=await viewer();
         if(!user||!ownerAllowed(req,env,user))return Response.json({error:'Owner access required.'},
           {status:user?403:401,headers:{'cache-control':'no-store'}});
+        if(path==='/api/owner/invites')return auth.ownerInvites(req,env,user.id);
         return ownerArchive(req,env.DB,path.endsWith('.csv')?'csv':'status');
       }
       if(commerce.has(path)){
         const user=auth&&req.method==='GET'&&['/api/plans','/api/payment'].includes(path)?null:await viewer();
-        return commercial(req,env,Date.now(),undefined,user,auth?(token,action)=>auth.verify(req,env,token,action):undefined);
+        return commercial(req,env,Date.now(),undefined,user,auth?(token,action)=>user?.owner||user?.invite||auth.verify(req,env,token,action):undefined);
       }
       if(['/api/config','/api/market','/api/levels','/api/market/stream','/api/market/trades'].includes(path)){
         const canUsePrivate=env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'&&!publicMarket(env);

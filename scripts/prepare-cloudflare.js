@@ -37,6 +37,8 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
   if(page==='owner'){
     html=html.replace(/      <section class="card" id="payment-settings">[\s\S]*?<\/section>\n/,'')
       .replace('<a class="btn" href="/account">Account</a>','<a class="btn" href="/demo">Replay</a><button class="btn" id="sign-out" type="button" hidden>Sign out</button>')
+      .replace('<section class="card"><h2>Support inbox</h2>',
+        '<section class="card" id="free-key-panel"><h2>Free access keys</h2><p class="note">Issue a key for one tester. Keys expire after 30 days.</p><form id="free-key-form"><label for="free-key-label">Tester label</label><input id="free-key-label" name="label" required minlength="2" maxlength="64"><button class="btn gold" type="submit">Create access key</button></form><p id="free-key-status" role="status"></p><div id="free-key-created" hidden><label for="free-key-value">Save this key now</label><input id="free-key-value" type="password" readonly><button class="btn" id="free-key-copy" type="button">Copy key</button></div><ul id="free-key-list" class="plain"></ul></section><section class="card"><h2>Support inbox</h2>')
       .replace('<section class="card"><h2>Backup and research</h2>','<section class="card"><h2>Kraken candle archive</h2><p id="archive-status" role="status">Checking the archive…</p><div class="actions"><a class="btn" href="/api/owner/history.csv?frame=5m">Download 5m Kraken CSV</a></div></section><section class="card"><h2>Backup and research</h2>');
   }
   if(page==='research'){
@@ -50,11 +52,12 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
       .replace('<a class="btn" href="/demo">Preview the Terminal</a>','<a class="btn gold" href="/demo">Open Demo / Replay</a>')
       .replace(/<section>\s*<div class="wrap">\s*<div class="trial">[\s\S]*?<\/section>\n/,'')
       .replace(/<a href="\/trial"><b>Start a 1-day trial<\/b>[\s\S]*?<\/a>/,'')
-      .replace('Use <a href="/account">Sign in</a> for your trial, access status and support tickets.','Public accounts are paused. Owner access is available through the admin sign-in.')
+      .replace('Use <a href="/account">Sign in</a> for your trial, access status and support tickets.','Market and Demo are public. Sign in with an access key to use account features.')
       .replace('Demo works without sign-in. A new sign-in replaces the previous account session.','You can use Demo in multiple browsers without an account.')
-      .replace('Sign in with email to manage your trial or open a support ticket.','Account and ticket features will open in a later release.')
+      .replace('Sign in with email to manage your trial or open a support ticket.','Sign in with an access key to use your account or submit a support ticket.')
       .replace('Send a ticket through <a href="/help">Help &amp; Support</a>.','See <a href="/help">Help</a> for recording and Replay instructions.');
     if(formPages.has(page))html=html.replace('<html lang="en">','<html lang="en" data-account-mode="guest">')
+      .replace('Sign in with email','Sign in with an access key')
       .replace('<a class="btn block" href="/terminal">Open chart</a>','<a class="btn gold block" href="/demo">Open Demo / Replay</a>')
       .replace(/<a href="\/trial">Start free trial<\/a> · /,'');
     if(page==='plans')html=html.replace('The Kraken BTC/USD chart is public during review. These Pro prices are for reference and checkout is disabled.','The Kraken BTC/USD chart and Replay are free to use.')

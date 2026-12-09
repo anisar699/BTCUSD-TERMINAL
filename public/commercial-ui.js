@@ -19,13 +19,6 @@ async function api(path,body){
 }
 const guestPreview=document.documentElement.dataset.accountMode==='guest';
 async function account(){
-  if(guestPreview){
-    text('account-title','Guest preview');
-    text('account-detail','Open Demo to import a BTC/USD recording and use Replay. Account access will open in a later release.');
-    const lead=document.querySelector('#account-panel .lead');
-    if(lead)lead.hidden=true;
-    return;
-  }
   try{
     const x=await api('/api/account');
     const state=({demo:'Demo access',trial:'Trial active',granted:'Access granted',expired:'Trial ended',revoked:'Access revoked'})[x.state]||'Demo access';
@@ -36,8 +29,8 @@ async function account(){
     if(el('device-panel'))el('device-panel').hidden=false;
     if(el('sign-out'))el('sign-out').hidden=false;
   }catch(e){
-    text('account-state',e.status===401?'':'Account unavailable');
-    text('account-detail',e.status===401?'':e.message);
+    text('account-state',e.status===401?(guestPreview?'Guest access':''):'Account unavailable');
+    text('account-detail',e.status===401?(guestPreview?'Market and Demo are public. Use your access key for account features.':''):e.message);
     el('sign-in').hidden=e.status!==401;el('trial-form').hidden=true;el('owner-link').hidden=true;
     if(el('device-panel'))el('device-panel').hidden=true;
     if(el('sign-out'))el('sign-out').hidden=true;
@@ -58,16 +51,12 @@ if(el('trial-form')){
 }
 async function support(message=''){
   const target=el('my-tickets');
-  if(guestPreview){
-    text('support-status','Use the Help topics above during the guest preview. Support tickets will open with accounts.');
-    return;
-  }
   try{
     const {tickets}=await api('/api/support');
     target.replaceChildren(...(tickets.length?tickets.map(t=>make('li',t.subject+' · '+t.status+' · '+date(t.created_at))):[make('li','No tickets yet.')]));
     el('support-form').hidden=false;el('support-sign-in').hidden=true;el('my-ticket-panel').hidden=false;text('support-status',message);
   }catch(e){
-    text('support-status',e.message);
+    text('support-status',e.status===401&&guestPreview?'Sign in with your access key to submit a ticket.':e.message);
     if(e.status===401){el('support-form').hidden=true;el('support-sign-in').hidden=false;el('my-ticket-panel').hidden=true;target.replaceChildren();}
   }
 }
@@ -157,6 +146,55 @@ if(el('owner-content')){
     text('archive-status',frames.length?frames.map(f=>f.frame+' through '+date(f.last*1000)).join(' · '):
       'Waiting for the first scheduled Kraken candle import.');
   }).catch(error=>text('archive-status',error.message));
+}
+
+if(el('free-key-form')){
+  const route='/api/owner/invites';
+  const result=el('free-key-created');
+  const value=el('free-key-value');
+  async function renderKeys(){
+    try{
+      const {keys}=await api(route);
+      el('free-key-list').replaceChildren(...keys.map(row=>{
+        const item=make('li',row.label+' · '+(row.disabled?'Disabled':'Expires '+date(row.expires_at)));
+        if(!row.disabled&&row.expires_at>Date.now()){
+          const disable=make('button','Disable','btn');
+          disable.type='button';
+          disable.onclick=async()=>{
+            if(!window.confirm('Disable this key and sign this account out?'))return;
+            disable.disabled=true;
+            try{await api(route,{action:'disable',id:row.user_id});await renderKeys();}
+            catch(error){text('free-key-status',error.message);disable.disabled=false;}
+          };
+          item.append(' ',disable);
+        }
+        return item;
+      }));
+    }catch(error){text('free-key-status',error.message);}
+  }
+  el('free-key-form').onsubmit=async event=>{
+    event.preventDefault();
+    const form=event.currentTarget, button=event.submitter;
+    button.disabled=true;
+    result.hidden=true;
+    value.value='';
+    value.type='password';
+    try{
+      const access=await api(route,{action:'create',label:form.elements.label.value});
+      value.value=access.key;
+      result.hidden=false;
+      text('free-key-status','Access key created. Copy it privately for this tester. It is shown once.');
+      form.reset();
+      await renderKeys();
+      await owner();
+    }catch(error){text('free-key-status',error.message);}
+    finally{button.disabled=false;}
+  };
+  el('free-key-copy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(value.value);text('free-key-status','Key copied. Share it privately.');}
+    catch{value.type='text';value.select();}
+  };
+  void renderKeys();
 }
 
 if(el('payment-settings')){

@@ -2,7 +2,7 @@ import * as LightweightCharts from 'lightweight-charts';
 import {demoBars} from '../src/market.js';
 import {parseRecording} from '../src/market-display.js';
 import {riskSize} from '../src/structure.js';
-import {barsAt, closedPrefix, completePeriod, terminalBars, utcDay, utcWeek} from '../src/chart-data.js';
+import {barsAt, closedPrefix, completePeriod, marketRegime, terminalBars, utcDay, utcWeek} from '../src/chart-data.js';
 import {createKrakenChartFeed, getKrakenHistory} from './chart-feed.js';
 import './style.css';
 
@@ -1095,6 +1095,7 @@ import './style.css';
       B: B, I: I, price: price, atr: atr, forming: forming, sw: sw, ms: st, sr: srZones(Bc, sw, atr, price), ob: orderBlocks(Bc, I.atr, sec), fvg: fvgs(Bc, I.atr, sec),
       eq: equalLevels(Bc, sw, atr), fib: fib(B), liq: liqModel(Bc, price, sw), piv: pivotsFromDaily(saBars('1D'), (S.src === 'snapshot' ? S.snapAt : Date.now()) / 1000, sec), rating: rate(B, I)
     };
+    A.regime = marketRegime(Bc,I.atr);
     A.swp = sweeps(Bc, sw, sn, sec);
     A.sess = sessions(B, sec);
     A.pools = pools(Bc, sw, price);
@@ -1606,7 +1607,7 @@ import './style.css';
     var A = S.A;
     if (!A) {
       ['gauge','votes','sigs','ladder','pockets','pools','sweeps'].forEach(id => put(id,''));
-      put('verdict','—'); put('sumTf',S.tf); put('atrv','—');
+      put('verdict','—'); put('sumTf',S.tf); put('atrv','—'); put('regimeBrief','');
       ['cb','cn','cs'].forEach(id => put(id,'0'));
       renderMTF();
       $('srTf').tBodies[0].textContent='';
@@ -1615,6 +1616,9 @@ import './style.css';
       return;
     }
     var R = A.rating;
+    var regime=A.regime;
+    put('regimeBrief',regime ? 'Market regime · '+regime.kind+' · Efficiency '+regime.efficiency.toFixed(2)+
+      (regime.volatility ? ' · '+regime.volatility+' volatility' : '') : '');
     $('sumTf').textContent = S.tf + ' chart' + (A.forming ? ' · includes live bar' : '');
     $('verdict').textContent = R.label;
     $('verdict').style.color = R.score >= 0.1 ? C.up : R.score <= -0.1 ? C.down : C.fg;

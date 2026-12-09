@@ -1,6 +1,6 @@
 # Free BTC/USD Terminal on Cloudflare
 
-The `cloudflare-staging` branch builds the BTC Terminal for the existing BTC `workers.dev` URL. Market uses Kraken BTC/USD Spot. Demo opens a frozen window of closed Kraken candles, and Replay stays within that window. Users can also import their own recordings. Checkout and settlement are disabled. Public sign-in and paid features are deferred.
+The `cloudflare-staging` branch builds the BTC Terminal for the existing BTC `workers.dev` URL. Market uses Kraken BTC/USD Spot. Demo opens a frozen window of closed Kraken candles, and Replay stays within that window. Users can also import their own recordings. Checkout and settlement are disabled. Public chart access is free. The owner can issue account keys. Paid features are disabled.
 
 ## Owner access without email
 
@@ -9,6 +9,10 @@ The `cloudflare-staging` branch builds the BTC Terminal for the existing BTC `wo
 3. Return to **Owner sign-in** and enter the same key. This opens the dashboard and private research. A new login ends the previous session. Replacing the key signs out the current browser too.
 
 Use a new random key for BTC. Keep it in the BTC Worker and your password manager. The Worker verifies the key server-side and stores session hashes in the BTC D1 database. Email, Turnstile and a custom domain are unnecessary for this owner sign-in.
+
+## Free tester accounts
+
+In **Admin → Free access keys**, enter a tester label and choose **Create access key**. Copy the key when it appears and share it privately with that tester. They can use it through **Sign in** for their account, trial and support inbox. The key expires after 30 days. A new login replaces that account's previous active session. **Disable** ends the key and its session immediately.
 
 ## Archive and research
 

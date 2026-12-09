@@ -22,6 +22,7 @@
   "vars": {
     "BTC_ARCHIVE_KRAKEN": "true",
     "BTC_GUEST_PREVIEW": "true",
+    "BTC_FREE_INVITES": "true",
     "TURNSTILE_SITEKEY": "0x4AAAAAAGnEZtZ5X5Z2kXzj",
     "ENABLE_KRAKEN_PREVIEW": "true",
     "BTC_FREE_KRAKEN_PREVIEW": "true",
