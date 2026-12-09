@@ -14,7 +14,10 @@ async function savedCandles(cache,key){
 }
 
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(['/','/demo','/guide','/btc.svg','/commercial.css','/home.css'])));
+  event.waitUntil(caches.open(cacheName).then(async cache=>{
+    await cache.addAll(['/','/demo','/btc.svg','/commercial.css']);
+    await Promise.allSettled(['/guide','/home.css'].map(path=>cache.add(path)));
+  }));
   self.skipWaiting();
 });
 self.addEventListener('activate',event=>event.waitUntil(
