@@ -3,6 +3,7 @@ import {renderPricing} from '../src/pricing.js';
 
 const out=new URL('../dist-cloudflare/',import.meta.url);
 const formPages=new Set(['account','trial','support']);
+const guest=process.argv.includes('--guest');
 const chart=new URL('index.html',out);
 await writeFile(chart,(await readFile(chart,'utf8')).replace('<html lang="en">','<html lang="en" data-demo-source="recording">'));
 for(const page of ['account','trial','support','plans','commercial','legal','guide']){
@@ -30,7 +31,22 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
       .replace('to explore practice candles, import a recording or step through candles with Replay.','to import a recording and step through its candles with Replay.')
       .replace('The public chart works on multiple devices. Protected checkout actions use one active browser, which you can switch in your account.','Demo works without sign-in. A new sign-in replaces the previous account session.');
   }
-  if(formPages.has(page)){
+  if(guest){
+    html=html.replace('<a class="btn gold" href="/trial">Start 1-day free trial</a>','')
+      .replace('<a class="btn" href="/demo">Preview the Terminal</a>','<a class="btn gold" href="/demo">Open Demo / Replay</a>')
+      .replace(/<section>\s*<div class="wrap">\s*<div class="trial">[\s\S]*?<\/section>\n/,'')
+      .replace(/<a href="\/trial"><b>Start a 1-day trial<\/b>[\s\S]*?<\/a>/,'')
+      .replace('Use <a href="/account">Sign in</a> for your trial, access status and support tickets.','Account access will open in a later release.')
+      .replace('Demo works without sign-in. A new sign-in replaces the previous account session.','You can use Demo in multiple browsers without an account.')
+      .replace('Sign in with email to manage your trial or open a support ticket.','Account and ticket features will open in a later release.')
+      .replace('Send a ticket through <a href="/help">Help &amp; Support</a>.','See <a href="/help">Help</a> for recording and Replay instructions.');
+    if(formPages.has(page))html=html.replace('<html lang="en">','<html lang="en" data-account-mode="guest">')
+      .replace('<a class="btn block" href="/terminal">Open chart</a>','<a class="btn gold block" href="/demo">Open Demo / Replay</a>')
+      .replace(/<a href="\/trial">Start free trial<\/a> · /,'');
+    if(page==='trial')html=html.replace(/    <ul class="perks">.*?<\/ul>\n/,'')
+      .replace(/    <p class="note">By starting the trial[\s\S]*?<\/p>\n/,'')
+      .replace('<title>Free 1-day trial · BTC/USD Terminal</title>','<title>Guest preview · BTC/USD Terminal</title>');
+  }else if(formPages.has(page)){
     html=html.replace('</body>','<script type="module" src="/cloudflare-forms.js"></script>\n</body>');
   }
   if(page==='account'){

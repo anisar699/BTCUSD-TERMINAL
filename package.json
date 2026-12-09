@@ -12,7 +12,8 @@
     "test": "node --test",
     "check:live": "node scripts/check-live.js",
     "build:site": "vite build && node scripts/build-commercial.js",
-    "build:cloudflare": "vite build --outDir dist-cloudflare && node scripts/prepare-cloudflare.js"
+    "build:cloudflare": "vite build --outDir dist-cloudflare && node scripts/prepare-cloudflare.js",
+    "build:cloudflare:guest": "npm run build:cloudflare -- --guest"
   },
   "dependencies": {
     "lightweight-charts": "5.3.0"

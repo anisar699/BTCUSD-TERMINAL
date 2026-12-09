@@ -1,4 +1,4 @@
-import {protect} from './turnstile.js';
+import {loadAuthConfig,protect} from './turnstile.js';
 
 const emailForm=document.getElementById('email-form');
 const codeForm=document.getElementById('code-form');
@@ -51,4 +51,9 @@ document.getElementById('start-over').addEventListener('click',()=>{
   emailForm.elements.email.focus();
   status.textContent='';
 });
-void protect(emailForm,'signin');
+void loadAuthConfig().then(({guest})=>{
+  if(guest){
+    emailForm.hidden=true;
+    status.textContent='This is a guest preview. Open Demo to import a recording and use Replay.';
+  }else void protect(emailForm,'signin');
+}).catch(error=>{status.textContent=error.message;});

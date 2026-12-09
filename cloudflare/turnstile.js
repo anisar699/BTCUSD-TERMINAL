@@ -12,6 +12,14 @@ function load(){
   return script;
 }
 
+export function loadAuthConfig(){
+  config??=fetch('/api/auth/config',{cache:'no-store',signal:AbortSignal.timeout(8_000)}).then(response=>{
+    if(!response.ok)throw Error('Could not check sign-in availability.');
+    return response.json();
+  });
+  return config;
+}
+
 export async function protect(form,action){
   const button=form.querySelector('button[type="submit"]');
   const token=document.createElement('input');
@@ -26,8 +34,7 @@ export async function protect(form,action){
   form.append(token);
   button.disabled=true;
   try{
-    config??=fetch('/api/auth/config',{cache:'no-store',signal:AbortSignal.timeout(8_000)}).then(r=>r.json());
-    const {siteKey,ready}=await config;
+    const {siteKey,ready}=await loadAuthConfig();
     if(!siteKey||!ready)throw Error('Staging sign-in and security checks are not configured yet.');
     const provider=await load();
     const clear=()=>{token.value='';button.disabled=true;};

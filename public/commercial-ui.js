@@ -17,7 +17,15 @@ async function api(path,body){
   if(!data||typeof data!=='object'||Array.isArray(data))throw Error('The Site returned an unreadable response. Reload to try again.');
   return data;
 }
+const guestPreview=document.documentElement.dataset.accountMode==='guest';
 async function account(){
+  if(guestPreview){
+    text('account-title','Guest preview');
+    text('account-detail','Open Demo to import a BTC/USD recording and use Replay. Account access will open in a later release.');
+    const lead=document.querySelector('#account-panel .lead');
+    if(lead)lead.hidden=true;
+    return;
+  }
   try{
     const x=await api('/api/account');
     const state=({demo:'Demo access',trial:'Trial active',granted:'Access granted',expired:'Trial ended',revoked:'Access revoked'})[x.state]||'Demo access';
@@ -50,6 +58,10 @@ if(el('trial-form')){
 }
 async function support(message=''){
   const target=el('my-tickets');
+  if(guestPreview){
+    text('support-status','Use the Help topics above during the guest preview. Support tickets will open with accounts.');
+    return;
+  }
   try{
     const {tickets}=await api('/api/support');
     target.replaceChildren(...(tickets.length?tickets.map(t=>make('li',t.subject+' · '+t.status+' · '+date(t.created_at))):[make('li','No tickets yet.')]));

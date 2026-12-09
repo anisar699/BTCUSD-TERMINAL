@@ -154,3 +154,16 @@ test('Cloudflare staging keeps checkout and settlement off even when opt-in flag
   assert.equal((await f.request('/api/payment/verify',{})).status,403);
   assert.equal((await (await f.request('/api/config')).json()).liveEnabled,false);
 });
+
+test('guest mode closes account routes without relying on mail or Turnstile settings',async()=>{
+  const f=fixture();
+  const session=await f.signIn(owner);
+  f.env.BTC_GUEST_PREVIEW='true';
+  const auth=await (await f.request('/api/auth/config')).json();
+  assert.deepEqual(auth,{ready:false,guest:true,siteKey:null});
+  assert.equal((await f.request('/api/auth/start',{email:owner,turnstileToken:f.token('signin')})).status,503);
+  assert.equal(f.sent.length,1);
+  assert.equal((await f.request('/api/owner',undefined,session)).status,401);
+  assert.equal((await f.request('/api/account/trial',{confirm:true},session)).status,401);
+  assert.equal((await f.request('/demo')).status,200);
+});

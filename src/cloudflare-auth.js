@@ -20,7 +20,8 @@ const sessionToken=req=>{
   const value=req.headers.get('cookie')?.split(';').map(part=>part.trim()).find(part=>part.startsWith(cookieName+'='))?.slice(cookieName.length+1);
   return /^[a-f0-9]{64}$/.test(value??'')?value:null;
 };
-const configured=env=>Boolean(env.DB&&env.TURNSTILE_SITEKEY&&env.TURNSTILE_SECRET&&env.BTC_AUTH_SECRET?.length>=32&&
+const guestsOnly=env=>env.BTC_GUEST_PREVIEW==='true';
+const configured=env=>Boolean(!guestsOnly(env)&&env.DB&&env.TURNSTILE_SITEKEY&&env.TURNSTILE_SECRET&&env.BTC_AUTH_SECRET?.length>=32&&
   address(env.BTC_EMAIL_FROM)&&address(env.OWNER_EMAIL)&&typeof env.EMAIL?.send==='function');
 const eligible=(email,env)=>email===address(env.OWNER_EMAIL)||
   String(env.BTC_SIGNIN_EMAILS??'').split(',').some(value=>address(value)===email);
@@ -106,7 +107,7 @@ async function finish(env,data,now){
 export function createCloudflareAuth({fetcher=fetch,clock=Date.now}={}){
   async function viewer(req,env){
     const token=sessionToken(req);
-    if(!token||!env.DB)return null;
+    if(!token||!env.DB||guestsOnly(env))return null;
     try{
       const row=await statement(env.DB,'SELECT id,email FROM signin_account WHERE token_hash=? AND expires_at>?',
         await hash(token),clock()).first();
@@ -118,7 +119,7 @@ export function createCloudflareAuth({fetcher=fetch,clock=Date.now}={}){
     verify:(req,env,token,action)=>verifyTurnstile(req,env,token,action,fetcher),
     async handle(req,env,path){
       if(path==='/api/auth/config'&&req.method==='GET')
-        return reply({ready:configured(env),siteKey:env.TURNSTILE_SITEKEY??null});
+        return reply(guestsOnly(env)?{ready:false,guest:true,siteKey:null}:{ready:configured(env),siteKey:env.TURNSTILE_SITEKEY??null});
       if(!['/api/auth/start','/api/auth/verify','/api/auth/logout'].includes(path))return problem('Not found.',404);
       if(req.method!=='POST')return problem('Use POST.',405);
       if(req.headers.get('origin')!==new URL(req.url).origin||
