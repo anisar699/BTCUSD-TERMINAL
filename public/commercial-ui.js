@@ -140,6 +140,7 @@ async function owner(message){
     text('owner-status',message||'Owner access confirmed. Kraken market: '+(x.marketPublic?'public':'restricted')+'. Checkout: '+(x.paymentsEnabled?'open':'off')+'.');el('owner-content').hidden=false;text('account-count',x.accounts.length);
     text('ticket-count',x.tickets.filter(t=>t.status==='open').length);
     text('payments-state',x.paymentsEnabled?'Open':'Off');ownerAccounts=x.accounts;renderOwnerAccounts();
+    if(el('sign-out'))el('sign-out').hidden=false;
     el('owner-tickets').replaceChildren(...(x.tickets.length?x.tickets.map(t=>{
       const card=make('article',null,'ticket'), next=t.status==='open'?'closed':'open';
       card.append(make('h3',t.subject),make('p',t.body),make('p',t.status+' · '+date(t.created_at)),
@@ -149,7 +150,14 @@ async function owner(message){
     el('owner-events').replaceChildren(...(x.events.length?x.events.map(t=>make('li',t.action+' · '+t.object_id+' · '+date(t.created_at))):[make('li','No owner actions yet.')]));
   }catch(e){text('owner-status',e.message);el('owner-content').hidden=true;}
 }
-if(el('owner-content')){el('owner-search').oninput=renderOwnerAccounts;void owner();}
+if(el('owner-content')){
+  el('owner-search').oninput=renderOwnerAccounts;
+  void owner();
+  if(el('archive-status'))void api('/api/owner/history').then(({frames})=>{
+    text('archive-status',frames.length?frames.map(f=>f.frame+' through '+date(f.last*1000)).join(' · '):
+      'Waiting for the first scheduled Kraken candle import.');
+  }).catch(error=>text('archive-status',error.message));
+}
 
 if(el('payment-settings')){
   (async()=>{
@@ -248,5 +256,5 @@ if(el('sign-out'))el('sign-out').onclick=async event=>{
   const button=event.currentTarget;
   button.disabled=true;
   try{await api('/api/auth/logout',{});location.assign('/login');}
-  catch(error){text('account-detail',error.message);button.disabled=false;}
+  catch(error){text(el('owner-status')?'owner-status':'account-detail',error.message);button.disabled=false;}
 };

@@ -2,16 +2,18 @@ import {handleTradeFallback} from './kraken-relay.js';
 import {commercial,hostedIdentity,marketAllowed,ownerAllowed,publicMarket} from './commercial.js';
 import {handleMarket} from './api.js';
 import {normalizePathname} from './paths.js';
+import {ownerArchive} from './market-history.js';
 
 const routes=new Map([
   ['/','/commercial.html'],['/terminal','/index.html'],['/demo','/index.html'],['/plans','/plans.html'],
   ['/account','/account.html'],['/login','/account.html'],['/trial','/trial.html'],['/support','/support.html'],['/help','/support.html'],
-  ['/admin','/owner.html'],['/pay','/checkout.html'],['/research','/research.html'],['/legal','/legal.html'],['/guide','/guide.html'],
+  ['/admin','/owner.html'],['/pay','/checkout.html'],['/research','/research.html'],['/legal','/legal.html'],['/guide','/guide.html'],['/learn','/guide.html'],['/methodology','/guide.html'],
 ]);
 const commerce=new Set(['/api/plans','/api/account','/api/account/trial','/api/account/device','/api/support','/api/owner','/api/owner/access','/api/owner/ticket','/api/owner/export.csv','/api/owner/payment-wallets','/api/payment','/api/payment/order','/api/payment/verify']);
 const headerBase={'x-content-type-options':'nosniff','referrer-policy':'same-origin',
   'content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://ws.kraken.com; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"};
 const challengeOrigin='https://challenges.cloudflare.com';
+const indexable=['/','/terminal','/demo','/learn','/methodology','/help','/legal'];
 const lockedFiles=new Set(['/owner.html','/research.html']);
 const signupRedirect=(path,standalone)=> (standalone?'/login':'/signin-with-chatgpt')+'?return_to='+encodeURIComponent(path);
 
@@ -24,7 +26,24 @@ export function createSiteWorker({asset,auth}){
     async fetch(req,env){
       const url=new URL(req.url),path=normalizePathname(url.pathname);
       const viewer=()=>auth?auth.viewer(req,env):hostedIdentity(req);
+      if(auth&&req.method==='GET'&&path==='/robots.txt')return new Response(
+        'User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /login\nDisallow: /api/\nSitemap: '+url.origin+'/sitemap.xml\n',
+        {headers:{'content-type':'text/plain; charset=utf-8'}});
+      if(auth&&req.method==='GET'&&path==='/sitemap.xml')return new Response(
+        '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
+        indexable.map(route=>'<url><loc>'+url.origin+route+'</loc></url>').join('')+'</urlset>',
+        {headers:{'content-type':'application/xml; charset=utf-8'}});
+      if(auth&&req.method==='GET'&&path==='/llms.txt')return new Response(
+        '# BTC/USD Terminal\n\nFree chart and Replay for Kraken BTC/USD Spot. Setup research remains Unvalidated.\n\n'+
+        indexable.map(route=>'- '+url.origin+route).join('\n')+'\n',
+        {headers:{'content-type':'text/plain; charset=utf-8'}});
       if(auth&&path.startsWith('/api/auth/'))return auth.handle(req,env,path);
+      if(auth&&['/api/owner/history','/api/owner/history.csv'].includes(path)){
+        const user=await viewer();
+        if(!user||!ownerAllowed(req,env,user))return Response.json({error:'Owner access required.'},
+          {status:user?403:401,headers:{'cache-control':'no-store'}});
+        return ownerArchive(req,env.DB,path.endsWith('.csv')?'csv':'status');
+      }
       if(commerce.has(path)){
         const user=auth&&req.method==='GET'&&['/api/plans','/api/payment'].includes(path)?null:await viewer();
         return commercial(req,env,Date.now(),undefined,user,auth?(token,action)=>auth.verify(req,env,token,action):undefined);

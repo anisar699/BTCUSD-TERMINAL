@@ -33,3 +33,13 @@ test('BTC uses seven-day UTC weeks and suppresses prior levels from incomplete p
   assert.equal(completePeriod(complete.filter((_,i)=>i!==5),first,monday,day), false);
   assert.equal(completePeriod([...complete.slice(0,-1), {...complete.at(-1),open:true}],first,monday,day), false);
 });
+
+test('market regime uses closed candle inputs and waits for enough ATR history',async()=>{
+  const {marketRegime}=await import('../src/chart-data.js');
+  const candles=Array.from({length:125},(_,i)=>({c:1000+i,open:false}));
+  const atr=Array.from({length:125},(_,i)=>i+1);
+  assert.equal(marketRegime(candles.slice(0,20),atr),null);
+  assert.equal(marketRegime(candles.slice(0,100),atr).volatility,null);
+  assert.deepEqual(marketRegime(candles,[...atr,99999]),
+    {kind:'Trending up',efficiency:1,percentile:100,volatility:'High'});
+});

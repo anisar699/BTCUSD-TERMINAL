@@ -14,7 +14,7 @@ export const hostedIdentity=req=>{
   const id=req.headers.get('oai-authenticated-user-id'), email=req.headers.get('oai-authenticated-user-email');
   return id&&ownerIdPattern.test(id)&&email&&email.length<=254?{id,email:email.toLowerCase()}:null;
 };
-const isAdmin=(viewer,env)=>Boolean(viewer&&env.OWNER_EMAIL?.trim()&&viewer.email===env.OWNER_EMAIL.trim().toLowerCase());
+const isAdmin=(viewer,env)=>viewer?.owner===true||Boolean(viewer&&env.OWNER_EMAIL?.trim()&&viewer.email===env.OWNER_EMAIL.trim().toLowerCase());
 export const ownerAllowed=(req,env,viewer=hostedIdentity(req))=>isAdmin(viewer,env);
 const run=(db,q,...values)=>db.prepare(q).bind(...values);
 const one=(db,q,...v)=>run(db,q,...v).first();
@@ -62,7 +62,10 @@ const plans={demo:{name:'Demo',status:'available'},trial:{name:'24-hour trial',s
   pro:{name:'Pro',status:'checkout_disabled',currency,offerings,settlement},marketData:'disabled',validation:'unvalidated'};
 export async function commercial(req,env,now=Date.now(),readPayment,viewer=hostedIdentity(req),verifyForm){
   const url=new URL(req.url),path=normalizePathname(url.pathname),method=req.method;
-  if(path==='/api/plans'&&method==='GET')return json({...plans,marketData:publicMarket(env)?'public':'restricted'});
+  if(path==='/api/plans'&&method==='GET'){
+    const marketData=publicMarket(env)?'public':'restricted';
+    return json(env.BTC_SKIP_BILLING==='true'?{plan:{name:'Free access'},demo:plans.demo,marketData,validation:plans.validation}:{...plans,marketData});
+  }
   const payment=paymentPolicy(env);
   if(path==='/api/payment'&&method==='GET'&&payment.mode==='off')return json({...payment,networks:[],orders:[]});
   if(method==='POST'&&((path==='/api/payment/order'&&!payment.enabled)||(path==='/api/payment/verify'&&!payment.settlementEnabled)))return error('Checkout and settlement are disabled. Do not send funds.',403);
@@ -81,6 +84,7 @@ export async function commercial(req,env,now=Date.now(),readPayment,viewer=hoste
       const result=await bindDevice(req,db,viewer.id,now,x.replace);
       return json(result.body,result.status??200,result.cookie);
     }
+    if(path==='/api/owner/payment-wallets'&&env.BTC_SKIP_BILLING==='true')return error('Payments are not available on the free Worker.',403);
     if(path.startsWith('/api/payment')||path==='/api/owner/payment-wallets'){
       if(method==='POST'&&path.startsWith('/api/payment/')&&env.BTC_SINGLE_DEVICE==='true'&&!(await deviceStatus(req,db,viewer.id,now)).active)
         return error('Activate this browser in Account before using checkout.',409);

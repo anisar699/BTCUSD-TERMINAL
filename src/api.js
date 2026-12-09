@@ -4,6 +4,7 @@ import {normalizePathname} from './paths.js';
 
 const origin='https://api.kraken.com/0/public/';
 const ttl=8000;
+export const publicDataHeaders={'cache-control':'no-store','x-content-type-options':'nosniff'};
 let quoteCache,quoteRequest;
 const cache=new Map(), pending=new Map();
 function positive(value) {
@@ -40,6 +41,14 @@ export async function loadMarket(frame, fetcher=fetch, now=Date.now) {
   // Kraken's ticker does not supply a rolling 24h open. Do not label UTC open as rolling change.
   const dayOpen=positive(quote.o);
   return {source:'Kraken Spot',pair,frame,checkedAt:startedAt,tickerAt:ticker.at,ohlcAt:startedAt,bars:normalizeKraken(ohlc,frames[frame],now()),last,bid,ask,dayOpen,dayChange:(last/dayOpen-1)*100};
+}
+// The archive uses the same canonical Kraken Spot candle parser as Market.
+export async function loadClosedCandles(frame,{since,fetcher=fetch,now=Date.now}={}){
+  if(!Object.hasOwn(frames,frame))throw Error('Unsupported timeframe');
+  const query=new URLSearchParams({pair:'XBTUSD',interval:String(frames[frame])});
+  if(Number.isSafeInteger(since)&&since>0)query.set('since',String(since));
+  const data=await request('OHLC?'+query,fetcher);
+  return normalizeKraken(data,frames[frame],now()).filter(bar=>bar.final===true);
 }
 let dayCache,dayPending;
 async function loadPrior(fetcher,now){

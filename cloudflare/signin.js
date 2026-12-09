@@ -5,6 +5,8 @@ const codeForm=document.getElementById('code-form');
 const status=document.getElementById('login-status');
 let challenge;
 const returnTo=new URLSearchParams(location.search).get('return_to');
+const isOwner=returnTo==='/admin'||returnTo==='/research';
+const ownerForm=document.getElementById('owner-form');
 const destination=new Set(['/','/account','/trial','/support','/admin','/research','/terminal']).has(returnTo)?returnTo:'/account';
 
 async function auth(path,body){
@@ -51,9 +53,38 @@ document.getElementById('start-over').addEventListener('click',()=>{
   emailForm.elements.email.focus();
   status.textContent='';
 });
-void loadAuthConfig().then(({guest})=>{
-  if(guest){
-    emailForm.hidden=true;
+ownerForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  event.submitter.disabled=true;
+  try{
+    await auth('owner',{key:ownerForm.elements.key.value.trim()});
+    location.assign(destination);
+  }catch(error){
+    status.textContent=error.message;
+    event.submitter.disabled=false;
+  }
+});
+const generated=document.getElementById('generated-key');
+const copy=document.getElementById('copy-key');
+document.getElementById('generate-key').onclick=()=>{
+  generated.value=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+  generated.hidden=copy.hidden=document.getElementById('generated-label').hidden=false;
+};
+copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(generated.value);status.textContent='Key copied. Save it only in the Worker and your password manager.';}
+  catch{generated.type='text';generated.select();}
+};
+void loadAuthConfig().then(({guest,ownerReady})=>{
+  if(isOwner){
+    document.getElementById('login-title').textContent='Owner sign-in';
+    ownerForm.hidden=!ownerReady;
+    document.getElementById('owner-setup').hidden=ownerReady;
+    if(!ownerReady)status.textContent='Set up owner access once to use the admin dashboard.';
+  }else if(guest){
     status.textContent='Market and Demo are available without signing in.';
-  }else void protect(emailForm,'signin');
+  }else{
+    document.getElementById('signin-lead').hidden=false;
+    emailForm.hidden=false;
+    void protect(emailForm,'signin');
+  }
 }).catch(error=>{status.textContent=error.message;});

@@ -4,9 +4,12 @@ import {renderPricing} from '../src/pricing.js';
 const out=new URL('../dist-cloudflare/',import.meta.url);
 const formPages=new Set(['account','trial','support']);
 const guest=process.argv.includes('--guest');
+const accessCard='<article class="plan"><h3>Free access</h3><ul><li>Live Kraken BTC/USD Spot and seven timeframes</li><li>Market structure, levels, and Replay</li></ul><a class="btn gold" href="/terminal">Open chart</a></article>';
 const chart=new URL('index.html',out);
-await writeFile(chart,(await readFile(chart,'utf8')).replace('<html lang="en">','<html lang="en" data-demo-source="kraken">'));
-for(const page of ['account','trial','support','plans','commercial','legal','guide']){
+await writeFile(chart,(await readFile(chart,'utf8')).replace('<html lang="en">','<html lang="en" data-demo-source="kraken">')
+  .replace('</head>','<link rel="manifest" href="/manifest.webmanifest"></head>')
+  .replace('</body>','<script type="module" src="/pwa.js"></script>\n</body>'));
+for(const page of ['account','trial','support','plans','commercial','legal','guide','owner','research']){
   const file=new URL(page+'.html',out);
   let html=await readFile(file,'utf8');
   html=html.replaceAll('/signin-with-chatgpt?','/login?')
@@ -14,8 +17,8 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
     .replaceAll('your ChatGPT account','your BTC Terminal account')
     .replace('Your ChatGPT account','Your BTC Terminal account')
     .replace('Sites uses ChatGPT sign-in. The terminal stores a site-scoped account identifier, trial and access dates, and support tickets that you submit.','This staging site uses an emailed sign-in code. The terminal stores your email address, account identifier, trial and access dates, and support tickets that you submit.')
-    .replace('The <a href="/terminal">Market chart</a> is public.','The <a href="/demo">Demo chart</a> is public.')
-    .replace('<!-- BTC_OFFERINGS -->',renderPricing())
+    .replace('The <a href="/terminal">Market chart</a> is public.','The <a href="/terminal">Market chart</a> and <a href="/demo">Demo</a> are public.')
+    .replace('<!-- BTC_OFFERINGS -->',guest?accessCard:renderPricing())
     .replace('Explore the chart and Replay with practice candles.','Explore a frozen window of closed Kraken candles, or import a BTC/USD recording.')
     .replace('Follow Kraken BTC/USD Spot in Market. Use Demo / Replay to practise on synthetic candles or import your own recording.','Market uses Kraken BTC/USD Spot when access is enabled. Import your own recording to use Demo and Replay.')
     .replace('The separate demo uses practice or imported candles.','Demo and Replay use a frozen Kraken snapshot or a recording you import.')
@@ -31,18 +34,33 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
       .replace('to explore practice candles, import a recording or step through candles with Replay.','to open a frozen window of closed Kraken candles, import a recording, or step through candles with Replay.')
       .replace('The public chart works on multiple devices. Protected checkout actions use one active browser, which you can switch in your account.','Demo works without sign-in. A new sign-in replaces the previous account session.');
   }
+  if(page==='owner'){
+    html=html.replace(/      <section class="card" id="payment-settings">[\s\S]*?<\/section>\n/,'')
+      .replace('<a class="btn" href="/account">Account</a>','<a class="btn" href="/demo">Replay</a><button class="btn" id="sign-out" type="button" hidden>Sign out</button>')
+      .replace('<section class="card"><h2>Backup and research</h2>','<section class="card"><h2>Kraken candle archive</h2><p id="archive-status" role="status">Checking the archive…</p><div class="actions"><a class="btn" href="/api/owner/history.csv?frame=5m">Download 5m Kraken CSV</a></div></section><section class="card"><h2>Backup and research</h2>');
+  }
+  if(page==='research'){
+    html=html.replace('<h2>Run a private backtest</h2>','<h2>Run a private backtest</h2><p><a href="/api/owner/history.csv?frame=5m">Download the closed 5-minute Kraken archive</a>. You can also use an existing BTC/USD Spot CSV.</p>');
+  }
+  if(page==='commercial'){
+    html=html.replace('</body>','<script type="module" src="/pwa.js"></script>\n</body>');
+  }
   if(guest){
     html=html.replace('<a class="btn gold" href="/trial">Start 1-day free trial</a>','')
       .replace('<a class="btn" href="/demo">Preview the Terminal</a>','<a class="btn gold" href="/demo">Open Demo / Replay</a>')
       .replace(/<section>\s*<div class="wrap">\s*<div class="trial">[\s\S]*?<\/section>\n/,'')
       .replace(/<a href="\/trial"><b>Start a 1-day trial<\/b>[\s\S]*?<\/a>/,'')
-      .replace('Use <a href="/account">Sign in</a> for your trial, access status and support tickets.','Account access will open in a later release.')
+      .replace('Use <a href="/account">Sign in</a> for your trial, access status and support tickets.','Public accounts are paused. Owner access is available through the admin sign-in.')
       .replace('Demo works without sign-in. A new sign-in replaces the previous account session.','You can use Demo in multiple browsers without an account.')
       .replace('Sign in with email to manage your trial or open a support ticket.','Account and ticket features will open in a later release.')
       .replace('Send a ticket through <a href="/help">Help &amp; Support</a>.','See <a href="/help">Help</a> for recording and Replay instructions.');
     if(formPages.has(page))html=html.replace('<html lang="en">','<html lang="en" data-account-mode="guest">')
       .replace('<a class="btn block" href="/terminal">Open chart</a>','<a class="btn gold block" href="/demo">Open Demo / Replay</a>')
       .replace(/<a href="\/trial">Start free trial<\/a> · /,'');
+    if(page==='plans')html=html.replace('The Kraken BTC/USD chart is public during review. These Pro prices are for reference and checkout is disabled.','The Kraken BTC/USD chart and Replay are free to use.')
+      .replace('aria-label="Pro pricing"','aria-label="Free access"')
+      .replace(/<a href="\/pay"><b>Checkout status<\/b>[\s\S]*?<\/a>/,'');
+    if(page==='commercial')html=html.replace('Pro pricing is shown for reference. The public Market chart uses Kraken BTC/USD Spot. Checkout is disabled.','The public Kraken Market chart and Replay are free to use.');
     if(page==='trial')html=html.replace(/    <ul class="perks">.*?<\/ul>\n/,'')
       .replace(/    <p class="note">By starting the trial[\s\S]*?<\/p>\n/,'')
       .replace('<title>Free 1-day trial · BTC/USD Terminal</title>','<title>Guest preview · BTC/USD Terminal</title>');
@@ -55,7 +73,7 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
   }
   await writeFile(file,html);
 }
-for(const name of ['signin.html','signin.js','turnstile.js','cloudflare-forms.js']){
+for(const name of ['signin.html','signin.js','turnstile.js','cloudflare-forms.js','sw.js','pwa.js']){
   await cp(new URL('../cloudflare/'+name,import.meta.url),new URL(name,out));
 }
 

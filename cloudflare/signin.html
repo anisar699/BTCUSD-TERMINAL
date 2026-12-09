@@ -16,9 +16,9 @@
   </a>
   <section class="card" aria-labelledby="login-title">
     <h2 id="login-title">Sign in</h2>
-    <p class="lead">Enter your email for a one-time sign-in code.</p>
+    <p class="lead" id="signin-lead" hidden>Enter your email for a one-time sign-in code.</p>
     <p id="login-status" class="msg" role="status"></p>
-    <form id="email-form">
+    <form id="email-form" hidden>
       <label for="email">Email address</label>
       <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
       <button class="btn gold block" type="submit" disabled>Send code</button>
@@ -29,8 +29,20 @@
       <button class="btn gold block" type="submit">Sign in</button>
       <button class="btn block" type="button" id="start-over">Send a new code</button>
     </form>
+    <form id="owner-form" hidden>
+      <label for="owner-key">Owner access key</label>
+      <input id="owner-key" name="key" type="password" autocomplete="current-password" maxlength="64" required>
+      <button class="btn gold block" type="submit">Open owner dashboard</button>
+    </form>
+    <div id="owner-setup" hidden>
+      <p class="note">Set a 64-character random owner key in your BTC Worker's Variables and Secrets as <code>BTC_OWNER_KEY</code>. Save it in your password manager.</p>
+      <button class="btn block" type="button" id="generate-key">Generate a key on this device</button>
+      <label for="generated-key" id="generated-label" hidden>Copy and save this key privately</label>
+      <input type="password" id="generated-key" readonly hidden>
+      <button class="btn block" type="button" id="copy-key" hidden>Copy key</button>
+    </div>
   </section>
-  <p class="foot"><a href="/demo">Open Demo</a> · <a href="/help">Help</a></p>
+  <p class="foot"><a href="/demo">Open Demo</a> · <a href="/login?return_to=%2Fadmin">Owner sign-in</a> · <a href="/help">Help</a></p>
 </main>
 <script type="module" src="/signin.js"></script>
 </body>

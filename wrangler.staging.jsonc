@@ -18,7 +18,9 @@
     "database_id": "c5762ff0-d2be-4973-94b2-832b19ea43b7",
     "migrations_dir": "./drizzle"
   }],
+  "triggers": {"crons": ["*/5 * * * *"]},
   "vars": {
+    "BTC_ARCHIVE_KRAKEN": "true",
     "BTC_GUEST_PREVIEW": "true",
     "TURNSTILE_SITEKEY": "0x4AAAAAAGnEZtZ5X5Z2kXzj",
     "ENABLE_KRAKEN_PREVIEW": "true",

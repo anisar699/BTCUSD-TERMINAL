@@ -4,6 +4,9 @@ const encoder=new TextEncoder();
 const minute=60_000;
 const sessionSeconds=30*24*60*60;
 const cookieName='__Host-btc-session';
+const ownerCookieName='__Host-btc-owner';
+const ownerSessionSeconds=12*60*60;
+const tokenPattern=/^[a-f0-9]{64}$/;
 const formActions=new Set(['signin','trial','support']);
 const emailPattern=/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 const hex=bytes=>Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -15,10 +18,16 @@ const reply=(data,status=200,cookie)=>Response.json(data,{status,headers:{
   'cache-control':'no-store','x-content-type-options':'nosniff',...(cookie?{'set-cookie':cookie}:{})
 }});
 const problem=(error,status)=>reply({error},status);
-const sessionCookie=(token,age)=>cookieName+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
-const sessionToken=req=>{
-  const value=req.headers.get('cookie')?.split(';').map(part=>part.trim()).find(part=>part.startsWith(cookieName+'='))?.slice(cookieName.length+1);
-  return /^[a-f0-9]{64}$/.test(value??'')?value:null;
+const sessionCookie=(token,age,name=cookieName)=>name+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
+const sessionToken=(req,name=cookieName)=>{
+  const value=req.headers.get('cookie')?.split(';').map(part=>part.trim()).find(part=>part.startsWith(name+'='))?.slice(name.length+1);
+  return tokenPattern.test(value??'')?value:null;
+};
+const ownerKey=env=>typeof env.BTC_OWNER_KEY==='string'&&tokenPattern.test(env.BTC_OWNER_KEY)?env.BTC_OWNER_KEY:null;
+const sameHash=(left,right)=>{
+  let different=0;
+  for(let i=0;i<64;i++)different|=left.charCodeAt(i)^right.charCodeAt(i);
+  return different===0;
 };
 const guestsOnly=env=>env.BTC_GUEST_PREVIEW==='true';
 const configured=env=>Boolean(!guestsOnly(env)&&env.DB&&env.TURNSTILE_SITEKEY&&env.TURNSTILE_SECRET&&env.BTC_AUTH_SECRET?.length>=32&&
@@ -104,11 +113,35 @@ async function finish(env,data,now){
   return reply({signedIn:true},200,sessionCookie(token,sessionSeconds));
 }
 
+async function loginOwner(req,env,data,now){
+  const key=ownerKey(env);
+  if(!env.DB||!key)return problem('Set the owner access key in the BTC Worker settings first.',503);
+  if(typeof data.key!=='string'||!tokenPattern.test(data.key))return problem('Enter the 64-character owner key.',400);
+  const ip=req.headers.get('cf-connecting-ip')||'local';
+  const scope=await digest(key,'owner:'+ip);
+  if(!await take(env.DB,scope,now,12))return problem('Too many requests. Try again in an hour.',429);
+  const keyHash=await hash(key);
+  if(!sameHash(keyHash,await hash(data.key)))return problem('Owner key did not match.',401);
+  const token=random();
+  await statement(env.DB,`INSERT INTO btc_owner_session(singleton,token_hash,key_hash,expires_at) VALUES (1,?,?,?)
+    ON CONFLICT(singleton) DO UPDATE SET token_hash=excluded.token_hash,key_hash=excluded.key_hash,expires_at=excluded.expires_at`,
+    await hash(token),keyHash,now+ownerSessionSeconds*1000).run();
+  await statement(env.DB,'DELETE FROM signin_limit WHERE expires_at<=?',now).run();
+  return reply({signedIn:true,owner:true},200,sessionCookie(token,ownerSessionSeconds,ownerCookieName));
+}
+
 export function createCloudflareAuth({fetcher=fetch,clock=Date.now}={}){
   async function viewer(req,env){
+    if(!env.DB)return null;
+    const adminToken=sessionToken(req,ownerCookieName),key=ownerKey(env);
     const token=sessionToken(req);
-    if(!token||!env.DB||guestsOnly(env))return null;
     try{
+      if(adminToken&&key){
+        const admin=await statement(env.DB,`SELECT singleton FROM btc_owner_session
+          WHERE singleton=1 AND token_hash=? AND key_hash=? AND expires_at>?`,await hash(adminToken),await hash(key),clock()).first();
+        if(admin)return {id:'btc-owner',owner:true};
+      }
+      if(!token||guestsOnly(env))return null;
       const row=await statement(env.DB,'SELECT id,email FROM signin_account WHERE token_hash=? AND expires_at>?',
         await hash(token),clock()).first();
       return row&&eligible(row.email,env)?{id:row.id,email:row.email}:null;
@@ -119,21 +152,26 @@ export function createCloudflareAuth({fetcher=fetch,clock=Date.now}={}){
     verify:(req,env,token,action)=>verifyTurnstile(req,env,token,action,fetcher),
     async handle(req,env,path){
       if(path==='/api/auth/config'&&req.method==='GET')
-        return reply(guestsOnly(env)?{ready:false,guest:true,siteKey:null}:{ready:configured(env),siteKey:env.TURNSTILE_SITEKEY??null});
-      if(!['/api/auth/start','/api/auth/verify','/api/auth/logout'].includes(path))return problem('Not found.',404);
+        return reply(guestsOnly(env)?{ready:false,guest:true,siteKey:null,ownerReady:Boolean(ownerKey(env)&&env.DB)}:
+          {ready:configured(env),siteKey:env.TURNSTILE_SITEKEY??null,ownerReady:Boolean(ownerKey(env)&&env.DB)});
+      if(!['/api/auth/start','/api/auth/verify','/api/auth/logout','/api/auth/owner'].includes(path))return problem('Not found.',404);
       if(req.method!=='POST')return problem('Use POST.',405);
       if(req.headers.get('origin')!==new URL(req.url).origin||
         (req.headers.has('sec-fetch-site')&&req.headers.get('sec-fetch-site')!=='same-origin'))
         return problem('Use the form on this site.',403);
-      if(path!=='/api/auth/logout'&&!configured(env))return problem('Email sign-in is not configured yet.',503);
+      if(['/api/auth/start','/api/auth/verify'].includes(path)&&!configured(env))return problem('Email sign-in is not configured yet.',503);
       try{
         if(path==='/api/auth/logout'){
-          const token=sessionToken(req);
+          const admin=sessionToken(req,ownerCookieName),token=sessionToken(req);
+          if(admin&&env.DB)await statement(env.DB,'DELETE FROM btc_owner_session WHERE singleton=1 AND token_hash=?',await hash(admin)).run();
           if(token&&env.DB)await statement(env.DB,'UPDATE signin_account SET token_hash=NULL,expires_at=NULL WHERE token_hash=?',await hash(token)).run();
-          return reply({signedIn:false},200,sessionCookie('',0));
+          const response=reply({signedIn:false},200,sessionCookie('',0));
+          response.headers.append('set-cookie',sessionCookie('',0,ownerCookieName));
+          return response;
         }
         const data=await requestJson(req);
         if(!data)return problem('Invalid form.',400);
+        if(path==='/api/auth/owner')return await loginOwner(req,env,data,clock());
         return path==='/api/auth/start'?await start(req,env,data,clock(),fetcher):await finish(env,data,clock());
       }catch{
         return problem('Sign-in is temporarily unavailable.',503);

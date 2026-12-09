@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createCloudflareAuth} from '../src/cloudflare-auth.js';
 import {createCloudflareWorker} from '../src/cloudflare-worker.js';
+import {archiveMarket} from '../src/market-history.js';
 
 const origin='https://btc.example.test';
 const owner='admin@example.test';
@@ -160,7 +161,7 @@ test('guest mode closes account routes without relying on mail or Turnstile sett
   const session=await f.signIn(owner);
   f.env.BTC_GUEST_PREVIEW='true';
   const auth=await (await f.request('/api/auth/config')).json();
-  assert.deepEqual(auth,{ready:false,guest:true,siteKey:null});
+  assert.deepEqual(auth,{ready:false,guest:true,siteKey:null,ownerReady:false});
   assert.equal((await f.request('/api/auth/start',{email:owner,turnstileToken:f.token('signin')})).status,503);
   assert.equal(f.sent.length,1);
   assert.equal((await f.request('/api/owner',undefined,session)).status,401);
@@ -175,4 +176,54 @@ test('the free Worker preview can enable market data without enabling accounts o
   assert.equal((await (await f.request('/api/plans')).json()).marketData,'public');
   assert.equal((await f.request('/api/account')).status,401);
   assert.equal((await (await f.request('/api/payment')).json()).mode,'off');
+});
+
+test('a Free Worker owner can sign in without email, rotate the key, and access only owner routes',async()=>{
+  const f=fixture();
+  f.env.BTC_GUEST_PREVIEW='true';
+  delete f.env.EMAIL;
+  delete f.env.TURNSTILE_SECRET;
+  const secret=()=>crypto.randomUUID().replaceAll('-','').repeat(2);
+  const key=f.env.BTC_OWNER_KEY=secret();
+  assert.equal((await (await f.request('/api/auth/config')).json()).ownerReady,true);
+  assert.equal((await f.request('/api/auth/owner',{key:secret()})).status,401);
+  const signIn=async credential=>{
+    const response=await f.request('/api/auth/owner',{key:credential});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('set-cookie'),/^__Host-btc-owner=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Lax;/);
+    return {cookie:response.headers.get('set-cookie').split(';')[0]};
+  };
+  const first=await signIn(key);
+  assert.equal((await f.request('/admin',undefined,first)).status,200);
+  assert.equal((await f.request('/research',undefined,first)).status,200);
+  assert.equal((await f.request('/api/owner/export.csv',undefined,first)).status,200);
+  assert.equal((await f.request('/api/owner/history',undefined,first)).status,200);
+  assert.equal((await f.request('/api/owner/payment-wallets',undefined,first)).status,403);
+  const second=await signIn(key);
+  assert.equal((await f.request('/api/owner',undefined,first)).status,401);
+  f.env.BTC_OWNER_KEY=secret();
+  assert.equal((await f.request('/api/owner',undefined,second)).status,401);
+  const third=await signIn(f.env.BTC_OWNER_KEY);
+  assert.equal((await f.request('/api/auth/logout',{},third)).status,200);
+  assert.equal((await f.request('/api/owner',undefined,third)).status,401);
+  assert.equal(f.sent.length,0);
+});
+
+test('the scheduled Kraken archive preserves closed candles and supports private CSV export',async()=>{
+  const f=fixture();
+  const scheduled=Math.floor(now/(5*60_000*7))*5*60_000*7;
+  const start=scheduled/1000-120;
+  const candle={time:start,open:100,high:103,low:99,close:102,volume:0.125,final:true};
+  const other={...candle,time:start+60,final:false};
+  const load=async frame=>{assert.equal(frame,'1m');return [candle,other];};
+  assert.deepEqual(await archiveMarket(f.env.DB,scheduled,{load}),{frame:'1m',written:1});
+  assert.deepEqual(await archiveMarket(f.env.DB,scheduled,{load}),{frame:'1m',written:0});
+  assert.deepEqual(await archiveMarket(f.env.DB,scheduled,{load:async(_,opts)=>{
+    assert.equal(opts.since,start-120);
+    return [{...candle,volume:0.5}];
+  }}),{frame:'1m',written:1});
+  assert.equal((await f.request('/api/owner/history.csv?frame=1m')).status,401);
+  const ownerSession=await f.signIn(owner);
+  const csv=await f.request('/api/owner/history.csv?frame=1m',undefined,ownerSession);
+  assert.equal(await csv.text(),`time,open,high,low,close,volume\n${start},100,103,99,102,0.5`);
 });
