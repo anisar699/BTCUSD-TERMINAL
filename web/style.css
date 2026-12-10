@@ -30,6 +30,13 @@
   --violet: #b39ddb;
   --bsl: #ff8a65;
   --ssl: #26a69a;
+  --ob: #a78bfa;
+  --fvg: #38bdf8;
+  --sr: #94a3b8;
+  --conf: #fbbf24;
+  --liq: #f472b6;
+  --struct: #cbd5e1;
+  --piv: #fb923c;
   --ema20: #4fc3f7;
   --ema50: #f2d27a;
   --ema200: #b39ddb;
@@ -67,6 +74,13 @@
   --violet: #6a4cbc;
   --bsl: #d9480f;
   --ssl: #089981;
+  --ob: #6d28d9;
+  --fvg: #075985;
+  --sr: #475569;
+  --conf: #854d0e;
+  --liq: #be185d;
+  --struct: #334155;
+  --piv: #c2410c;
   --ema20: #0277bd;
   --ema50: #b07d00;
   --ema200: #6a4cbc;
@@ -100,6 +114,13 @@
     --violet: #6a4cbc;
     --bsl: #d9480f;
     --ssl: #089981;
+    --ob: #6d28d9;
+    --fvg: #075985;
+    --sr: #475569;
+    --conf: #854d0e;
+    --liq: #be185d;
+    --struct: #334155;
+    --piv: #c2410c;
     --ema20: #0277bd;
     --ema50: #b07d00;
     --ema200: #6a4cbc;
@@ -691,3 +712,9 @@ details.sa-more summary:hover { color: var(--fg); }
 .chart-brief textarea { width:100%; margin:0 0 12px; padding:8px; background:var(--chart); color:var(--fg); border:1px solid var(--line); font:inherit; }
 #regimeDetail { margin-top:5px; }
 #marketBrief .caption,#regimeCard .caption { margin-top:6px; }
+
+
+.pattern-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pattern-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; font-size: 12.5px; line-height: 1.45; }
+.pattern-list .t { font-weight: 600; min-width: 0; }
+.pattern-list .d, .pattern-list .none { grid-column: 1 / -1; color: var(--sub); font-size: 12px; }

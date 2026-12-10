@@ -35,3 +35,32 @@ export function marketRegime(closed,atr){
   const volatility=percentile===null?null:percentile>=80?'High':percentile<=20?'Low':'Normal';
   return {kind,efficiency,percentile,volatility};
 }
+
+export function trueRange(B) {
+  return B.map(function (b, i) { if (!i) return b.h - b.l; var pc = B[i - 1].c; return Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc)); });
+}
+export function wilder(src, n) {
+  var out = new Array(src.length).fill(null), prev = null, sum = 0;
+  for (var i = 0; i < src.length; i++) {
+    if (i < n) { sum += src[i]; if (i === n - 1) { prev = sum / n; out[i] = prev; } }
+    else { prev = (prev * (n - 1) + src[i]) / n; out[i] = prev; }
+  }
+  return out;
+}
+
+export function swings(B, n, sec) {
+  var out = [];
+  for (var i = n; i < B.length - n; i++) {
+    if (sec && !contiguous(B, i + n, 2 * n, sec)) continue;
+    var hi = true, lo = true;
+    for (var k = 1; k <= n; k++) {
+      if (B[i - k].h >= B[i].h || B[i + k].h > B[i].h) hi = false;
+      if (B[i - k].l <= B[i].l || B[i + k].l < B[i].l) lo = false;
+    }
+    if (hi) out.push({ i: i, type: 'H', p: B[i].h });
+    if (lo) out.push({ i: i, type: 'L', p: B[i].l });
+  }
+  return out;
+}
+
+export function contiguous(B, i, k, sec) { return !sec || B[i].t - B[i - k].t === k * sec; }

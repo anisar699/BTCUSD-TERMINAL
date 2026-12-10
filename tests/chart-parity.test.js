@@ -1,18 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {closedPrefix} from '../src/chart-data.js';
-import {mergeOverlayLabels,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
+import {mergeOverlayLabels,nearestOverlayZones,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
 import {marketDisplay} from '../src/market-display.js';
 
 test('Smart adapts to screen size and timeframe while keeping the setup history preference',()=>{
-  assert.ok(smartLayers('1m',false,false).includes('fvg'));
-  assert.ok(!smartLayers('1m',true,false).includes('fvg'));
+  assert.ok(smartLayers('1m',false,false).includes('ms'));
+  assert.ok(!smartLayers('1m',true,false).includes('ms'));
+  assert.ok(!smartLayers('1m',false,false).includes('fvg'));
   assert.ok(smartLayers('15m',false,false).includes('sess'));
   assert.ok(!smartLayers('15m',true,false).includes('sess'));
+  assert.ok(!smartLayers('1D',false,false).includes('conf'));
+  assert.ok(smartLayers('4H',false,false).includes('conf'));
   for(const frame of ['1m','5m','15m','30m','1H','4H','1D']){
     assert.deepEqual(smartLayers(frame,true,true),[...smartLayers(frame,true,false),'seth']);
     assert.ok(smartLayers(frame,true,false).includes('piv'));
   }
+});
+
+test('fast Smart chart shows the containing zones and the closest zone on each side',()=>{
+  const zones=[{bot:90,top:94},{bot:94,top:97},{bot:99,top:101},{bot:103,top:106},{bot:108,top:111}];
+  assert.deepEqual(nearestOverlayZones(zones,100),[zones[1],zones[2],zones[3]]);
+  assert.deepEqual(nearestOverlayZones(zones,120),[zones[4]]);
+  assert.match(overlayMeaning('pat:dtop:failed'),/target no longer applies/);
+  assert.match(overlayMeaning('tl:up:3:b'),/3 touches.*quarter ATR below/);
 });
 
 test('same-price label groups use the highest priority and preserve unique reasons',()=>{

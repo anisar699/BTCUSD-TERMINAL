@@ -2,8 +2,9 @@ import * as LightweightCharts from 'lightweight-charts';
 import {demoBars} from '../src/market.js';
 import {parseRecording} from '../src/market-display.js';
 import {riskSize} from '../src/structure.js';
-import {mergeOverlayLabels,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
-import {barsAt, closedPrefix, completePeriod, marketRegime, terminalBars, utcDay, utcWeek} from '../src/chart-data.js';
+import {mergeOverlayLabels,nearestOverlayZones,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
+import {closedChartShapes, PAT_NAME, PAT_SHORT, patTri, tlAt} from '../src/chart-patterns.js';
+import {barsAt, closedPrefix, completePeriod, contiguous, marketRegime, swings, terminalBars, trueRange, utcDay, utcWeek, wilder} from '../src/chart-data.js';
 import {createKrakenChartFeed, getKrakenHistory} from './chart-feed.js';
 import {setupChartTools} from './chart-tools.js';
 import './style.css';
@@ -25,20 +26,22 @@ import './style.css';
   var MMR = 0.005;
 
   var LAYERS = [
-    { id: 'sr',     g: 'g-levels', name: 'Support / Resistance', sw: '--gold', on: true, desc: 'Clustered swing zones with touch count' },
-    { id: 'conf',   g: 'g-levels', name: 'Multi-timeframe confluence', sw: '--gold', on: true, desc: 'Where 15m, 1H and 4H support or resistance zones overlap' },
-    { id: 'piv',    g: 'g-levels', name: 'Pivots · PDH/PDL', sw: '--sub', on: true, desc: 'Traditional pivots (D to 15m, W to 4H, M on 1D), prev day/week H/L' },
-    { id: 'fib',    g: 'g-levels', name: 'Fibonacci (150-bar range)', sw: '--violet', on: false, desc: 'Retracement of the high and low of the last 150 bars' },
-    { id: 'sess',   g: 'g-levels', name: 'Sessions · Asia range', sw: '--violet', on: true, desc: 'Asia range (00:00–06:00 UTC), London and New York bars' },
+    { id: 'sr',     g: 'g-levels', name: 'Support / Resistance', sw: '--sr', on: true, desc: 'Clustered swing zones with touch count' },
+    { id: 'conf',   g: 'g-levels', name: 'Multi-timeframe confluence', sw: '--conf', on: true, desc: 'Where 15m, 1H and 4H support or resistance zones overlap' },
+    { id: 'piv',    g: 'g-levels', name: 'Pivots · PDH/PDL', sw: '--piv', on: true, desc: 'Traditional pivots (D to 15m, W to 4H, M on 1D), prev day/week H/L' },
+    { id: 'fib',    g: 'g-levels', name: 'Fibonacci (150-bar range)', sw: '--muted', on: false, desc: 'Retracement of the high and low of the last 150 bars' },
+    { id: 'sess',   g: 'g-levels', name: 'Sessions · Asia range', sw: '--muted', on: true, desc: 'Asia range (00:00–06:00 UTC), London and New York bars' },
     { id: 'vp',     g: 'g-levels', name: 'Volume profile', sw: '--info', on: true, desc: 'BTC volume spread over each bar, visible range' },
     { id: 'heat',   g: 'g-liq', name: 'Hypothetical leverage levels', sw: '--warn', on: false, desc: 'Scenario, not data: where 10–100x positions would liquidate' },
     { id: 'heatx',  g: 'g-liq', name: 'Hypothetical leverage heatmap', sw: '--warn', on: false, desc: 'Every assumed leveraged cohort as a line' },
-    { id: 'swp',    g: 'g-liq', name: 'Sweeps (swing rejections)', sw: '--down', on: true, desc: 'Wick beyond a swing that closed back inside' },
-    { id: 'eq',     g: 'g-liq', name: 'Equal highs/lows', sw: '--gold-soft', on: true, desc: 'Equal highs and lows where stops rest' },
+    { id: 'swp',    g: 'g-liq', name: 'Sweeps (swing rejections)', sw: '--liq', on: true, desc: 'Wick beyond a swing that closed back inside' },
+    { id: 'eq',     g: 'g-liq', name: 'Equal highs/lows', sw: '--liq', on: true, desc: 'Equal highs and lows where stops rest' },
     { id: 'lmap',   g: 'g-liq', name: 'Liquidity map (BSL / SSL)', sw: '--bsl', on: true, desc: 'The setup analyzer pools: equal highs/lows, swings, session levels' },
-    { id: 'ms',     g: 'g-smc', name: 'BOS / CHoCH', sw: '--fg', on: true, desc: 'Break of structure, change of character' },
-    { id: 'ob',     g: 'g-smc', name: 'Order blocks', sw: '--up', on: true, desc: 'Last opposite candle before a displacement' },
-    { id: 'fvg',    g: 'g-smc', name: 'Fair value gaps', sw: '--info', on: true, desc: 'Unfilled three-candle imbalances' },
+    { id: 'ms',     g: 'g-smc', name: 'BOS / CHoCH', sw: '--struct', on: true, desc: 'Break of structure, change of character' },
+    { id: 'ob',     g: 'g-smc', name: 'Order blocks', sw: '--ob', on: true, desc: 'Last opposite candle before a displacement' },
+    { id: 'fvg',    g: 'g-smc', name: 'Fair value gaps', sw: '--fvg', on: true, desc: 'Unfilled three-candle imbalances' },
+    { id: 'pat',    g: 'g-smc', name: 'Chart patterns', sw: '--violet', on: false, desc: 'Double tops and bottoms, head and shoulders, triangles and flags' },
+    { id: 'tl',     g: 'g-smc', name: 'Trend lines', sw: '--struct', on: false, desc: 'Rising lines through two swing lows and falling lines through two swing highs' },
     { id: 'ema',    g: 'g-ind', name: 'EMA 20/50/200', sw: '--ema50', on: true, desc: 'Exponential moving averages' },
     { id: 'vwap',   g: 'g-ind', name: 'VWAP', sw: '--vwap', on: true, desc: 'BTC-volume-weighted average, anchored D / W / M (* = partial)' },
     { id: 'bb',     g: 'g-ind', name: 'Bollinger', sw: '--muted', on: false, desc: 'Bollinger Bands 20, 2' },
@@ -60,7 +63,7 @@ import './style.css';
   function put(id, s) { var el = $(id); if (el.textContent !== s) el.textContent = s; return el; }
   var cssv = function (n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); };
   var C = {}, MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace', DISPLAY = '"Barlow Condensed", "Arial Narrow", sans-serif';
-  var COLOR_KEYS = ['bg', 'frame', 'chart', 'raise', 'gold-deep', 'panel', 'panel-2', 'line', 'grid', 'fg', 'sub', 'muted', 'gold', 'gold-soft', 'up', 'down', 'warn', 'info', 'violet', 'ema20', 'ema50', 'ema200', 'vwap', 'bsl', 'ssl'];
+  var COLOR_KEYS = ['bg', 'frame', 'chart', 'raise', 'gold-deep', 'panel', 'panel-2', 'line', 'grid', 'fg', 'sub', 'muted', 'gold', 'gold-soft', 'up', 'down', 'warn', 'info', 'violet', 'ema20', 'ema50', 'ema200', 'vwap', 'bsl', 'ssl', 'ob', 'fvg', 'sr', 'conf', 'liq', 'struct', 'piv'];
   function readColors() { COLOR_KEYS.forEach(function (k) { C[k] = cssv('--' + k); }); }
   readColors();
   function rgba(hex, a) {
@@ -170,17 +173,6 @@ import './style.css';
     }
     return out;
   }
-  function trueRange(B) {
-    return B.map(function (b, i) { if (!i) return b.h - b.l; var pc = B[i - 1].c; return Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc)); });
-  }
-  function wilder(src, n) {
-    var out = new Array(src.length).fill(null), prev = null, sum = 0;
-    for (var i = 0; i < src.length; i++) {
-      if (i < n) { sum += src[i]; if (i === n - 1) { prev = sum / n; out[i] = prev; } }
-      else { prev = (prev * (n - 1) + src[i]) / n; out[i] = prev; }
-    }
-    return out;
-  }
   function bollinger(c, n, k) {
     var mid = sma(c, n), up = new Array(c.length).fill(null), lo = new Array(c.length).fill(null);
     for (var i = n - 1; i < c.length; i++) {
@@ -265,20 +257,6 @@ import './style.css';
   }
 
   /* ================= price action / liquidity ================= */
-  function swings(B, n, sec) {
-    var out = [];
-    for (var i = n; i < B.length - n; i++) {
-      if (sec && !contiguous(B, i + n, 2 * n, sec)) continue;
-      var hi = true, lo = true;
-      for (var k = 1; k <= n; k++) {
-        if (B[i - k].h >= B[i].h || B[i + k].h > B[i].h) hi = false;
-        if (B[i - k].l <= B[i].l || B[i + k].l < B[i].l) lo = false;
-      }
-      if (hi) out.push({ i: i, type: 'H', p: B[i].h });
-      if (lo) out.push({ i: i, type: 'L', p: B[i].l });
-    }
-    return out;
-  }
   function structure(B, sw, n, sec) {
     var pH = null, pL = null;
     sw.forEach(function (s) {
@@ -353,9 +331,6 @@ import './style.css';
     out.forEach(function (o) { o.tfs.sort(function (x, y) { return order.indexOf(x) - order.indexOf(y); }); o.kind = o.bot > price ? 'R' : o.top < price ? 'S' : 'SR'; });
     return out.sort(function (x, y) { return Math.abs(x.mid - price) - Math.abs(y.mid - price); }).slice(0, 4);
   }
-  // intraday bars i-k..i are contiguous when no session gap (weekend, daily break) lies between them;
-  // daily bars always count as contiguous (the weekend is the normal step there)
-  function contiguous(B, i, k, sec) { return !sec || B[i].t - B[i - k].t === k * sec; }
   function orderBlocks(B, atr, sec) {
     var res = [];
     for (var i = 3; i < B.length; i++) {
@@ -1080,6 +1055,7 @@ import './style.css';
   }
   function verdict(x) { return x >= 0.5 ? 'Strong Buy' : x >= 0.1 ? 'Buy' : x <= -0.5 ? 'Strong Sell' : x <= -0.1 ? 'Sell' : 'Neutral'; }
 
+  const shapeCache = new Map();
   function analyze() {
     var B = S.bars[S.tf]; if (!B || B.length < 30) return null;
     var sec = TF[S.tf].sec, I = indicators(B, sec), n = B.length - 1, price = B[n].c;
@@ -1093,6 +1069,16 @@ import './style.css';
       B: B, I: I, price: price, atr: atr, forming: forming, sw: sw, ms: st, sr: srZones(Bc, sw, atr, price), ob: orderBlocks(Bc, I.atr, sec), fvg: fvgs(Bc, I.atr, sec),
       eq: equalLevels(Bc, sw, atr), fib: fib(B), liq: liqModel(Bc, price, sw), piv: pivotsFromDaily(saBars('1D'), (S.src === 'snapshot' ? S.snapAt : Date.now()) / 1000, sec), rating: rate(B, I)
     };
+    const shapeKey = [S.rev[S.tf], Bc.length, Bc.at(-1)?.t].join(':');
+    let cached = shapeCache.get(S.tf);
+    if (cached?.key !== shapeKey) {
+      cached = {key:shapeKey, ...closedChartShapes(B,sw,I.atr,sec)};
+      shapeCache.set(S.tf,cached);
+    }
+    A.pat = cached.patterns;
+    A.tl = cached.lines;
+    A.patternCount = cached.count;
+    A.nc = Bc.length;
     A.regime = marketRegime(Bc,I.atr);
     A.swp = sweeps(Bc, sw, sn, sec);
     A.sess = sessions(B, sec);
@@ -1265,7 +1251,13 @@ import './style.css';
   function safeDraw(fn, sc) { try { if (!S.A && fn === drawTop) overlayHits = {boxes:[],lines:[]}; if (S.A) fn(sc.context, sc.mediaSize.width, sc.mediaSize.height); } catch (e) { if (window.console) console.error(e); } finally { sc.context.globalAlpha = 1; } }
 
   var ts = chart.timeScale();
-  function X(i) { var x = ts.logicalToCoordinate(i); return x == null ? null : x; }
+  // the x of a candle index; one between two candles (a shape's middle, a time inside a candle) lies between their x:
+  // the chart library itself gives 0 for an index that is not whole
+  function X(i) {
+    var a = Math.floor(i), x = ts.logicalToCoordinate(a); if (x == null) return null;
+    if (i === a) return x;
+    var x1 = ts.logicalToCoordinate(a + 1); return x1 == null ? null : x + (x1 - x) * (i - a);
+  }
   function Y(p) { var y = candle.priceToCoordinate(p); return y == null ? null : y; }
   function visRange() { var r = ts.getVisibleLogicalRange(); return r || { from: 0, to: 1e9 }; }
 
@@ -1292,8 +1284,31 @@ import './style.css';
     return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)];
   }
 
+  // red for a shape read down, green for one read up, violet for a symmetrical triangle (either way); once broken,
+  // the way it broke (an ascending triangle that broke down is red)
+  function patColor(p) {
+    if (p.state === 'failed') return C.sub;   // a break that did not follow through says nothing either way
+    var d = p.brk >= 0 ? p.brkDir : p.dir; return d > 0 ? C.up : d < 0 ? C.down : C.violet;
+  }
+  // above its highest point or below its lowest: tops, head and shoulders, ascending and symmetrical triangles, bull flags above
+  function patAbove(p) { return p.kind === 'dtop' || p.kind === 'hs' || p.kind === 'asc' || p.kind === 'sym' || p.kind === 'bflag'; }
+  function patLine(p, narrow) {
+    var nm = narrow ? PAT_SHORT[p.kind] : PAT_NAME[p.kind];
+    return p.state === 'forming' ? nm + ' · forming' : nm + ' · broke ' + (p.brkDir > 0 ? 'up' : 'down') +
+      (p.state === 'failed' ? ' · failed' : p.target != null && !narrow ? ' · target ' + fmt(p.target) : '');
+  }
+  function shownZones() {
+    const {sr,conf,ob,fvg,price} = S.A;
+    if (S.view !== 'smart' || (S.tf !== '1m' && S.tf !== '5m')) return {sr,conf,ob,fvg};
+    return {
+      sr:nearestOverlayZones(sr,price), conf:nearestOverlayZones(conf,price),
+      ob:nearestOverlayZones(ob,price), fvg:nearestOverlayZones(fvg,price)
+    };
+  }
+
   function drawBottom(ctx, W, H) {
     var A = S.A, vr = visRange(), i, bw = Math.max(1, ts.options().barSpacing);
+    var ZS = shownZones(), SRZ = ZS.sr, CFZ = ZS.conf, OBZ = ZS.ob, FVZ = ZS.fvg;
     // watermark: instrument and timeframe, barely there
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.fg, 0.035);
     ctx.font = '700 ' + Math.round(clamp(W / 8, 40, 110)) + 'px ' + DISPLAY; ctx.fillText('BTCUSD', W / 2, H / 2 - 8);
@@ -1333,8 +1348,8 @@ import './style.css';
       var x0 = X(s.from), x1 = X(s.to), y0 = Y(s.hi), y1 = Y(s.lo);
       if (x0 == null || x1 == null || y0 == null || y1 == null) return;
       x0 -= bw / 2; x1 += bw / 2;
-      ctx.fillStyle = rgba(C.violet, 0.055); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-      ctx.strokeStyle = rgba(C.violet, 0.4); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.fillStyle = rgba(C.muted, 0.055); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.strokeStyle = rgba(C.muted, 0.4); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
       ctx.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(x1 - x0), Math.round(y1 - y0)); ctx.setLineDash([]);
     });
     // volume profile on the left edge
@@ -1348,28 +1363,46 @@ import './style.css';
       }
     }
     // support / resistance zones, order blocks, gaps, golden pocket
-    if (S.on.sr) A.sr.forEach(function (z) {
-      var col = z.kind === 'R' ? C.down : z.kind === 'S' ? C.up : C.gold;
-      box(ctx, z.from, z.top, z.bot, W, rgba(col, 0.07 + Math.min(0.1, z.n * 0.02)), rgba(col, 0.35));
+    if (S.on.sr) SRZ.forEach(function (z) {
+      box(ctx, z.from, z.top, z.bot, W, rgba(C.sr, 0.035 + Math.min(0.04, z.n * 0.01)), rgba(C.sr, 0.55));
     });
     // confluence spans the whole width: its zones come from other timeframes' candles
-    if (S.on.conf) A.conf.forEach(function (o) { box(ctx, null, o.top, o.bot, W, rgba(C.gold, 0.11), rgba(C.gold, 0.55)); });
-    if (S.on.ob) A.ob.forEach(function (o) {
-      var col = o.dir === 1 ? C.up : C.down;
-      var overlapsZone = S.on.sr && A.sr.some(z => o.top <= z.top && o.bot >= z.bot);
-      if (overlapsZone) ctx.setLineDash([4, 3]);
-      box(ctx,o.i,o.top,o.bot,W,rgba(col,o.tested ? 0.08 : 0.16),overlapsZone ? rgba(col,0.45) : null);
-      if (overlapsZone) ctx.setLineDash([]);
+    if (S.on.conf) CFZ.forEach(function (o) {
+      box(ctx, null, o.top, o.bot, W, rgba(C.conf, 0.03), null);
+      var y = Y(o.mid); if (y == null) return;
+      ctx.strokeStyle = rgba(C.conf, 0.55); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); ctx.stroke();
     });
-    if (S.on.fvg) A.fvg.forEach(function (g) {
-      var col = g.dir === 1 ? C.info : C.violet;
-      if (g.filled > 0) box(ctx,g.i,g.dir === 1 ? g.top0 : g.bot,g.dir === 1 ? g.top : g.bot0,W,rgba(col,0.04),null);
-      box(ctx,g.i,g.top,g.bot,W,rgba(col,0.13),null);
+    // an order block: purple whichever way it points, solid edges and a light fill; a tested block (price came back
+    // to it) is fainter
+    if (S.on.ob) OBZ.forEach(function (o) {
+      box(ctx, o.i, o.top, o.bot, W, rgba(C.ob, o.tested ? 0.03 : 0.09), rgba(C.ob, o.tested ? (bw < 4 ? 0.22 : 0.4) : 0.75));
+    });
+    // a gap: blue with dashed edges. The part still open is shaded, the part already filled keeps only a faint outline.
+    // Where an order block already shades the same prices the gap adds its outline only, so the fills never stack.
+    if (S.on.fvg) FVZ.forEach(function (g) {
+      var clear = 'rgba(0,0,0,0)', under = S.on.ob && OBZ.some(function (o) { return Math.min(o.top, g.top) - Math.max(o.bot, g.bot) > 0; });
+      ctx.setLineDash([4, 3]);
+      if (g.filled > 0.02) box(ctx, g.i, g.top0, g.bot0, W, clear, rgba(C.fvg, 0.3));
+      box(ctx, g.i, g.top, g.bot, W, under ? clear : rgba(C.fvg, 0.055), rgba(C.fvg, 0.8));
+      ctx.setLineDash([]);
     });
     if (S.on.fib) {
       var f = A.fib, a = f.lv.find(function (l) { return l.r === 0.618; }), b = f.lv.find(function (l) { return l.r === 0.65; });
-      box(ctx, f.from, a.p, b.p, W, rgba(C.violet, 0.16), null);
+      box(ctx, f.from, a.p, b.p, W, rgba(C.muted, 0.14), null);
     }
+    // chart patterns: a triangle's inside and a flag's pause, faint behind the candles
+    if (S.on.pat) A.pat.forEach(function (p) {
+      var col = patColor(p), ok = true;
+      if (p.area) {
+        ctx.beginPath();
+        p.area.forEach(function (q, k) { var x = X(q.i), y = Y(q.p); if (x == null || y == null) { ok = false; return; } if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        if (ok) { ctx.closePath(); ctx.fillStyle = rgba(col, 0.07); ctx.fill(); }
+      }
+      if (p.box) {
+        var x0 = X(p.box.i0), x1 = X(p.box.i1), y0 = Y(p.box.top), y1 = Y(p.box.bot);
+        if (x0 != null && x1 != null && y0 != null && y1 != null) { ctx.fillStyle = rgba(col, 0.09); ctx.fillRect(x0 - bw / 2, Math.min(y0, y1), x1 - x0 + bw, Math.max(1, Math.abs(y1 - y0))); }
+      }
+    });
     if (thin) ctx.globalAlpha = 1;
     saDrawBottom(ctx, W);
   }
@@ -1378,6 +1411,7 @@ import './style.css';
   function drawTop(ctx, W, H) {
     overlayHits = { boxes: [], lines: [] };
     var A = S.A, vr = visRange(), B = A.B, right = [], taken = [], i, bw = Math.max(1, ts.options().barSpacing);
+    var ZS = shownZones(), SRZ = ZS.sr, CFZ = ZS.conf, OBZ = ZS.ob, FVZ = ZS.fvg;
     function hline(p, i0, color, dash, width) {
       var y = Y(p); if (y == null || y < 0 || y > H) return null;
       var x0 = i0 == null ? 0 : Math.max(0, X(i0) || 0);
@@ -1391,19 +1425,44 @@ import './style.css';
       for (var k = 0; k < taken.length; k++) { var o = taken[k]; if (x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + h > o.y) return false; }
       taken.push({ x: x, y: y, w: w, h: h }); return true;
     }
-    function word(text, x, y, color, align, base, font, key) {
+    // set while a zone's label is placed: a label that lands over candles gets a backdrop so it reads clearly
+    var wordBg = null;
+    function overCandles(x0, y0, w, h) {
+      for (var k = Math.max(0, Math.floor(vr.from)); k <= Math.min(B.length - 1, Math.ceil(vr.to)); k++) {
+        var xc = X(k); if (xc == null || xc + bw / 2 < x0 || xc - bw / 2 > x0 + w) continue;
+        var yh = Y(B[k].h), yl = Y(B[k].l); if (yh != null && yl != null && yh <= y0 + h && yl >= y0) return true;
+      }
+      return false;
+    }
+    // where a label's text would go: its box (x0, y0, w, h), slid inside the pane at the edges
+    function wordBox(text, x, y, align, base, font) {
       ctx.font = font || ('600 9.5px ' + MONO);
       var w = ctx.measureText(text).width, h = 11;
       var x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, y0 = base === 'bottom' ? y - h : base === 'top' ? y : y - h / 2;
+      return { x0: clamp(x0, 2, W - w - 2), y0: y0, w: w, h: h };
+    }
+    // how much of the labels already written a label there would cover (its area in px², 0 when free)
+    function wordCover(text, x, y, align, base, font) {
+      var b = wordBox(text, x, y, align, base, font), a = 0;
+      taken.forEach(function (o) {
+        var ox = Math.min(b.x0 + b.w + 2, o.x + o.w) - Math.max(b.x0 - 2, o.x), oy = Math.min(b.y0 + b.h + 1, o.y + o.h) - Math.max(b.y0 - 1, o.y);
+        if (ox > 0 && oy > 0) a += ox * oy;
+      });
+      return a;
+    }
+    // force: write it even where another label is (on a backdrop), for a label that must not be lost
+    function word(text, x, y, color, align, base, font, key, force) {
+      var b = wordBox(text, x, y, align, base, font), w = b.w, h = b.h, x0 = b.x0, y0 = b.y0;
       // a mark off the visible chart gets no label; one at the edge keeps its label whole, slid inside
       // (never cut to "EEP" or "oCH" by the pane's border)
-      if (x < 0 || x > W || w + 4 > W) return false;
-      x0 = clamp(x0, 2, W - w - 2);
-      if (!free(x0 - 2, y0 - 1, w + 4, h + 2)) return false;
+      if (x < 0 || x > W || y0 + h < 0 || y0 > H || w + 4 > W) return false;
+      if (!free(x0 - 2, y0 - 1, w + 4, h + 2)) { if (!force) return false; taken.push({ x: x0 - 2, y: y0 - 1, w: w + 4, h: h + 2 }); }
+      var inVol = S.on.vol && y0 + h >= H * 0.86;   // over the volume bars
+      if (force || inVol || (wordBg && wordBg(x0, y0, w, h))) { ctx.fillStyle = rgba(C.chart, force || inVol ? 0.95 : 0.82); ctx.fillRect(x0 - 3, y0 - 1, w + 6, h + 2); }
       ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
       ctx.lineWidth = 3; ctx.strokeStyle = rgba(C.chart, 0.9); ctx.strokeText(text, x0, y0);
       ctx.fillStyle = color; ctx.fillText(text, x0, y0);
-      if (key) overlayHits.boxes.push({x:x0-4,y:y0-4,w:w+8,h:h+8,key,text});
+      if (key) overlayHits.boxes.push({ x: x0 - 3, y: y0 - 3, w: w + 6, h: h + 6, key: key, text: text });
       return true;
     }
     // the DOM legend sits over the top-left corner: keep canvas labels out from under it
@@ -1428,13 +1487,13 @@ import './style.css';
       var ad = new Date(B[as.from].t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       var live = A.forming && as.to >= B.length - 1;
       [['Asia H ' + (live ? '(forming)' : ad), as.hi], ['Asia L ' + (live ? '(forming)' : ad), as.lo]].forEach(function (d) {
-        var y = hline(d[1], as.from, rgba(C.violet, 0.55), [5, 4]);
-        if (y != null) right.push({ y: y, pr: 1, text: d[0] + ' ' + fmt(d[1]), short: d[0].slice(0, 6) + ' ' + fmt(d[1]), color: C.violet, key:'asia', price:d[1], start:X(as.from) });
+        var y = hline(d[1], as.from, rgba(C.muted, 0.55), [5, 4]);
+        if (y != null) right.push({ y: y, pr: 1, text: d[0] + ' ' + fmt(d[1]), short: d[0].slice(0, 6) + ' ' + fmt(d[1]), color: C.muted, key:'asia', price:d[1], start:X(as.from) });
       });
     }
     if (S.on.piv && A.piv) {
       var pv = A.piv;
-      [['P', C.gold], ['R1', C.down], ['R2', C.down], ['R3', C.down], ['S1', C.up], ['S2', C.up], ['S3', C.up], ['PDH', C.sub], ['PDL', C.sub], ['PWH', C.violet], ['PWL', C.violet]].forEach(function (d) {
+      ['P','R1','R2','R3','S1','S2','S3','PDH','PDL','PWH','PWL'].map(name => [name,C.piv]).forEach(function (d) {
         var v = pv[d[0]]; if (v == null) return;
         var major = d[0] === 'P' || d[0] === 'R1' || d[0] === 'S1' || d[0].length > 2;
         var start = d[0].startsWith('PD') ? pv.dayStart : d[0].startsWith('PW') ? pv.weekStart : pv.start;
@@ -1452,39 +1511,53 @@ import './style.css';
         if (y != null) right.push({ y: y, pr: 4, text: d[0] + ' ' + fmt(d[1]), color: d[2], key:'vp:'+d[0], price:d[1] });
       });
     }
-    if (S.on.sr) A.sr.forEach(function (z) {
+    if (S.on.sr) SRZ.forEach(function (z) {
       var y = Y(z.mid); if (y == null) return;
-      var col = z.kind === 'R' ? C.down : z.kind === 'S' ? C.up : C.gold;
+      var col = C.sr;
       var hits = z.hits > 1 ? ' ×' + z.hits : '', sn = z.kind === 'SR' ? 'Zone' : (z.flip ? 'Flip ' : '') + z.kind;
-      right.push({ y: y, pr: 0, text: zoneName(z) + ' ' + fmt(z.mid) + hits, short: sn + ' ' + fmt(z.mid) + hits, color: col, key:'sr:'+(z.flip?'flip':z.kind), price:z.mid, start:X(z.from) });
+      right.push({ y: y, pr: 0, text: zoneName(z) + ' ' + fmt(z.mid) + hits, display: sn + ' ' + fmt(z.mid) + hits, short: sn + ' ' + fmt(z.mid) + hits, color: col, key:'sr:'+(z.flip?'flip':z.kind), price:z.mid, start:X(z.from) });
     });
-    if (S.on.conf) A.conf.forEach(function (o) {
-      var y = Y(o.mid); if (y != null) right.push({ y: y, pr: 0, text: 'Confluence ' + o.tfs.join('+') + ' ' + fmt(o.mid), short: 'Conf ' + o.tfs.join('+') + ' ' + fmt(o.mid), color: C.gold, key:'conf', price:o.mid });
+    if (S.on.conf) CFZ.forEach(function (o) {
+      var y = Y(o.mid); if (y != null) right.push({ y: y, pr: 0, text: 'Confluence ' + o.tfs.join('+') + ' ' + fmt(o.mid), display: 'Conf ' + o.tfs.join('+') + ' ' + fmt(o.mid), short: 'Conf ' + o.tfs.join('+') + ' ' + fmt(o.mid), color: C.conf, key:'conf', price:o.mid });
     });
     if (S.on.eq) A.eq.forEach(function (e) {
       var y = Y(e.p), x0 = X(e.from); if (y == null || x0 == null) return;
-      ctx.strokeStyle = rgba(C['gold-soft'], 0.75); ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.strokeStyle = rgba(C.liq, 0.8); ctx.setLineDash([2, 3]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(Math.max(0, x0), Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
-      right.push({ y: y, pr: 2, text: (e.t === 'H' ? 'EQH ' : 'EQL ') + fmt(e.p), color: C['gold-soft'], key:'eq:'+e.t, price:e.p, start:x0 });
+      right.push({ y: y, pr: 2, text: (e.t === 'H' ? 'EQH ' : 'EQL ') + fmt(e.p), color: C.liq, key:'eq:'+e.t, price:e.p, start:x0 });
     });
 
+    // trend lines: through the two points, on to the right edge while intact; a broken one stops a few candles after the break
+    if (S.on.tl) A.tl.forEach(function (t) {
+      var col = C.struct, last = B.length - 1, ie = t.state === 'intact' ? last + 40 : Math.min(last + 40, t.brk + 6);
+      var x0 = X(t.i0), y0 = Y(t.p0), x1 = X(ie), y1 = Y(tlAt(t, ie)); if (x0 == null || y0 == null || x1 == null || y1 == null) return;
+      ctx.strokeStyle = rgba(col, t.state === 'intact' ? 0.85 : bw < 4 ? 0.25 : 0.5); ctx.lineWidth = 1.25; ctx.setLineDash(t.state === 'intact' ? [] : [3, 3]);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+      var d = [[t.i0, t.p0], [t.i1, t.p1]]; ctx.fillStyle = col;
+      d.forEach(function (q) { var x = X(q[0]), y = Y(q[1]); if (x != null && y != null) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 6.2832); ctx.fill(); } });
+      // its label is written beside the line itself (below), not in the right-hand column: a sloped line is somewhere
+      // else by the time it reaches the chart's edge
+    });
     saDrawTop(ctx, W, word, right, 'right');
     right = mergeOverlayLabels(right);
     overlayHits.lines = right.filter(l => l.key && l.y >= 0 && l.y <= H);
 
+    var far = bw < 4;
+    if (far) right = right.filter(l => l.pr <= 2);
     // ---- right-hand column: most important first, nudged at most one row, dropped if no room ----
     // a narrow chart (phones) keeps only the key levels, in short form, so the labels leave the candles visible
     if (W < 520) right = right.filter(function (l) { return l.pr <= 1; }).map(function (l) { l.display = l.short || l.text; return l; });
     // a capped column (10 labels, 6 on a narrow chart, 4 on a phone): the most important first, then the nearest to price
-    var py = Y(A.price), cap = W < 520 ? 4 : W < 760 ? 6 : 10;
+    var py = Y(A.price), cap = W < 520 ? 4 : W < 760 || far ? 6 : 10;
     if (py == null) py = H / 2;
-    right.sort(function (a, b) { return a.pr - b.pr || Math.abs(a.y - py) - Math.abs(b.y - py); });
+    right.sort(function (a, b) { return (a.pr < 3 ? 0 : a.pr) - (b.pr < 3 ? 0 : b.pr) || Math.abs(a.y - py) - Math.abs(b.y - py) || a.pr - b.pr; });
     var placed = [], xR = W - (profW ? Math.min(profW, 56) : 0) - 4;
     ctx.font = '600 10px ' + MONO;
     right.forEach(function (l) {
       if (placed.length >= cap) return;
       var display = l.display || l.text;
-      var w = ctx.measureText(display).width + 8, tries = [l.y, l.y - 15, l.y + 15];
+      var w = ctx.measureText(display).width + 8, tries = [l.y, l.y - 15, l.y + 15, l.y - 30, l.y + 30];
+      if (w > xR) return;
       for (var q = 0; q < tries.length; q++) {
         var y = tries[q];
         if (y < 8 || y > H - 8) continue;
@@ -1502,7 +1575,7 @@ import './style.css';
     if (S.on.swp) A.swp.forEach(function (s) {
       if (s.i < vr.from - 2 || s.i > vr.to + 2) return;
       var x = X(s.i), x0 = X(s.from), y = Y(s.p), ye = Y(s.ext); if (x == null || x0 == null || y == null || ye == null) return;
-      var col = s.side === 'buy' ? C.down : C.up, up = s.side === 'buy';
+      var col = C.liq, up = s.side === 'buy';
       ctx.strokeStyle = rgba(col, 0.8); ctx.lineWidth = 1; ctx.setLineDash([1, 2]);
       ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = col; ctx.beginPath();
@@ -1515,36 +1588,188 @@ import './style.css';
       A.ms.breaks.slice(-6).forEach(function (b) {
         if (b.to < vr.from - 5) return;
         var y = Y(b.p), x0 = X(b.from), x1 = X(b.to); if (y == null || x0 == null || x1 == null) return;
-        var col = b.dir === 1 ? C.up : C.down;
+        var col = C.struct;
         ctx.strokeStyle = rgba(col, 0.85); ctx.setLineDash(b.kind === 'CHoCH' ? [5, 3] : [2, 2]); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x1, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
-        word(b.kind, (x0 + x1) / 2, y + (b.dir === 1 ? -2 : 2), col, 'center', b.dir === 1 ? 'bottom' : 'top', '700 9.5px ' + MONO,'ms:'+b.kind+':'+b.dir);
+        word(b.kind + (b.dir === 1 ? ' ↑' : ' ↓'), (x0 + x1) / 2, y + (b.dir === 1 ? -2 : 2), col, 'center', b.dir === 1 ? 'bottom' : 'top', '700 9.5px ' + MONO,'ms:'+b.kind+':'+b.dir);
       });
       var swept = {}; if (S.on.swp) A.swp.forEach(function (x) { swept[x.i] = 1; });
       A.sw.slice(-24).forEach(function (s) {
         if (!s.lab || s.i < vr.from || s.i > vr.to || swept[s.i]) return;
         var x = X(s.i), y = Y(s.p); if (x == null || y == null) return;
-        var col = s.lab === 'HH' || s.lab === 'HL' ? rgba(C.up, 0.9) : s.lab === 'EH' || s.lab === 'EL' ? C['gold-soft'] : rgba(C.down, 0.9);
+        var col = C.struct;
         word(s.lab, x, y + (s.type === 'H' ? -4 : 4), col, 'center', s.type === 'H' ? 'bottom' : 'top', '600 9px ' + MONO,'sw:'+s.lab);
       });
     }
-    if (S.on.ob) A.ob.forEach(function (o) {
-      var y = Y(o.dir === 1 ? o.bot : o.top), x = X(o.i); if (y == null || x == null) return;
-      word((o.dir === 1 ? 'Bull OB' : 'Bear OB') + (o.tested ? ' · Tested' : ''), Math.max(3, x), y + (o.dir === 1 ? 2 : -2), o.dir === 1 ? C.up : C.down, 'left', o.dir === 1 ? 'top' : 'bottom', '600 9.5px ' + MONO,'ob:'+o.dir);
+    var xLast = X(B.length - 1);
+    function zoneWord(name, short, lo, hi, i, col, key, edge, tail, compact = false) {
+      var yT = Y(hi), yB = Y(lo), x = X(i); if (yT == null || yB == null || x == null || yB < 0 || yT > H) return;
+      yT = Math.max(yT, 0); yB = Math.min(yB, H);   // a box running off the pane is labelled on the part in view
+      var f = (key.indexOf('fvg') === 0 ? '700' : '600') + ' 9.5px ' + MONO, inside = yB - yT >= 13, mid = inside || !edge;
+      var full = fmt(lo) + '–' + fmt(hi), whole = fmt(lo, 0) + '–' + fmt(hi, 0);
+      var spots = [[mid ? (yT + yB) / 2 : edge > 0 ? yB + 2 : yT - 2, mid ? 'middle' : edge > 0 ? 'top' : 'bottom']];
+      if (inside && yB - yT >= 26) spots.push([yT + 2, 'top'], [yB - 2, 'bottom']);
+      var xr = xLast == null ? null : xLast + bw / 2 + 8, x0 = Math.max(3, x + (mid ? 4 : 0));
+      // the kind and its arrow are kept longest: a tap gives the prices of a label too short for them
+      var label = compact ? short : name;
+      var texts = (tail ? [label + ' ' + full + tail] : []).concat([label + ' ' + full, short + ' ' + full, label + ' ' + whole, short + ' ' + whole, short]);
+      ctx.font = f;
+      for (var a = 0; a < texts.length; a++) {
+        // where it goes: right of the last candle if the text fits there, else as far right as other labels allow
+        // (over the fewest candles), and last at the box's start
+        var tw = ctx.measureText(texts[a]).width, xs = [];
+        if (xr != null && xr > x && xr + tw < W - 2) xs.push(xr);
+        for (var xx = Math.min(W - tw - 4, xr != null ? xr - 14 : W); xx > x0 && xs.length < 40; xx -= 14) xs.push(xx);
+        xs.push(x0);
+        // a box too short for its text: the text may start left of it, as long as its end stays in the box
+        if (a < 2) for (xx = x0 - 14; xx > Math.max(2, x0 - tw + 30) && xs.length < 60; xx -= 14) xs.push(xx);
+        for (var c = 0; c < xs.length; c++) for (var b = 0; b < spots.length; b++) {
+          wordBg = overCandles;
+          var ok = word(texts[a], xs[c], spots[b][0], col, 'left', spots[b][1], f, key);
+          wordBg = null;
+          if (ok) {
+            overlayHits.boxes[overlayHits.boxes.length - 1].full = name + ' ' + full + (tail || '');   // a tap on a shortened label still gives it all
+            return;
+          }
+        }
+      }
+      // no free room anywhere: the short name (kind and arrow) still goes on, where it covers the fewest other labels
+      var sw = ctx.measureText(short).width, cands = [x0], best = null;
+      if (xr != null && xr > x && xr + sw < W - 2) cands.unshift(xr);
+      for (xx = Math.min(W - sw - 4, xr != null ? xr - 14 : W); xx > x0 && cands.length < 40; xx -= 14) cands.push(xx);
+      var sps = spots.slice();   // and a little above or below the usual places, still against the box
+      spots.forEach(function (sp) { [-12, 12, -24, 24].forEach(function (d) { sps.push([sp[0] + d, sp[1]]); }); });
+      cands.forEach(function (cx) { sps.forEach(function (sp) { var cv = wordCover(short, cx, sp[0], 'left', sp[1], f) + (sp === spots[0] || spots.indexOf(sp) >= 0 ? 0 : 1); if (!best || cv < best.cv) best = { cv: cv, x: cx, sp: sp }; }); });
+      if (best && word(short, best.x, best.sp[0], col, 'left', best.sp[1], f, key, true)) overlayHits.boxes[overlayHits.boxes.length - 1].full = name + ' ' + full + (tail || '');
+    }
+    var narrowLbl = W < 520;
+    function nearFirst(list, mid) { var p = A.price; return list.slice().sort(function (a, b) { return (a.tested ? 1 : 0) - (b.tested ? 1 : 0) || Math.abs(mid(a) - p) - Math.abs(mid(b) - p); }); }
+    if (S.on.ob) nearFirst(OBZ, function (o) { return (o.top + o.bot) / 2; }).forEach(function (o) {
+      if (far && o.tested) return;
+      var ar = o.dir === 1 ? '↑ ' : '↓ ', nm = ar + (o.dir === 1 ? 'Bull OB' : 'Bear OB');
+      zoneWord(nm, ar + 'OB', o.bot, o.top, o.i, C.ob, 'ob:' + o.dir, o.dir === 1 ? 1 : -1, o.tested ? ' · tested' : '', narrowLbl);
     });
-    if (S.on.fvg) A.fvg.forEach(function (g) {
-      var y = Y((g.top + g.bot) / 2), x = X(g.i); if (y == null || x == null) return;
-      word('FVG' + (g.filled ? ' · '+Math.round(g.filled*100)+'%' : ''), Math.max(3, x + 4), y, g.dir === 1 ? C.info : C.violet, 'left', 'middle', '600 9.5px ' + MONO,'fvg');
+    if (S.on.fvg) nearFirst(FVZ, function (g) { return (g.top + g.bot) / 2; }).forEach(function (g) {
+      var pct = Math.round((g.filled || 0) * 100), nm = (g.dir === 1 ? '↑ ' : '↓ ') + 'FVG';
+      if (far && pct >= 50) return;
+      zoneWord(nm, nm, g.bot0 != null ? g.bot0 : g.bot, g.top0 != null ? g.top0 : g.top, g.i, C.fvg, 'fvg:' + g.dir, 0, pct >= 5 ? ' · ' + pct + '% filled' : '');
+    });
+    // chart patterns: the defining points joined by a thin line, the key line dashed, an arrow on the candle that broke it,
+    // a dotted target, and the name above or below. A broken trend line is named where it broke.
+    if (S.on.pat) A.pat.forEach(function (p) {
+      var col = patColor(p), pts = p.pts.map(function (q) { return [X(q.i), Y(q.p)]; });
+      if (pts.every(function (q) { return q[0] != null && q[1] != null; })) {
+        // a triangle's points are its two highs then its two lows: two separate edges, not one path across the inside
+        ctx.strokeStyle = rgba(col, 0.8); ctx.lineWidth = 1.5; ctx.setLineDash([]);
+        (patTri(p) ? [pts.slice(0, 2), pts.slice(2)] : [pts]).forEach(function (seg) {
+          ctx.beginPath(); seg.forEach(function (q, k) { if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke();
+        });
+        ctx.fillStyle = col; pts.forEach(function (q) { ctx.beginPath(); ctx.arc(q[0], q[1], 2.5, 0, 6.2832); ctx.fill(); });
+      }
+      p.lines.forEach(function (l) {
+        var x0 = X(l.i0), y0 = Y(l.p0), x1 = X(l.i1), y1 = Y(l.p1); if (x0 == null || y0 == null || x1 == null || y1 == null) return;
+        if (l.ext && x1 > x0) { y1 += (y1 - y0) / (x1 - x0) * (W - x1); x1 = W; }
+        ctx.strokeStyle = rgba(col, 0.85); ctx.lineWidth = 1; ctx.setLineDash([5, 3]);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+      });
+      if (p.brk >= 0) {
+        // the arrow sits on the line that was broken: the engine keeps its price at the break as the key
+        var bx = X(p.brk), by = Y(p.key);
+        if (bx != null && by != null) {
+          ctx.fillStyle = col; ctx.beginPath();
+          if (p.brkDir > 0) { ctx.moveTo(bx - 4, by + 10); ctx.lineTo(bx + 4, by + 10); ctx.lineTo(bx, by + 3); } else { ctx.moveTo(bx - 4, by - 10); ctx.lineTo(bx + 4, by - 10); ctx.lineTo(bx, by - 3); }
+          ctx.closePath(); ctx.fill(); ctx.strokeStyle = C.panel; ctx.lineWidth = 1; ctx.stroke();
+        }
+        var ty = p.target == null || p.state === 'failed' ? null : Y(p.target);
+        if (bx != null && ty != null && ty > 0 && ty < H) { ctx.strokeStyle = rgba(col, 0.55); ctx.lineWidth = 1; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(bx, Math.round(ty) + 0.5); ctx.lineTo(W, Math.round(ty) + 0.5); ctx.stroke(); ctx.setLineDash([]); }
+      }
+      var i0 = p.box ? (p.box.i0 + p.box.i1) / 2 : (p.start + p.end) / 2, up = patAbove(p), ext = up ? -Infinity : Infinity;
+      p.pts.forEach(function (q) { ext = up ? Math.max(ext, q.p) : Math.min(ext, q.p); });
+      if (p.box) ext = up ? p.box.top : p.box.bot;
+      var lx = X(i0), ly = Y(ext), f9 = '600 9.5px ' + MONO, full = patLine(p, narrowLbl), short = patLine(p, true);
+      // the name goes beside the shape's extreme, then the other side of it, then at its last point; if those are taken,
+      // at spots spread over the shape's width a little further above and below it, and inside a tall one; then by its
+      // key line (which can run away from the shape); then the same with the short name. A shape never loses its name to
+      // a crowd: as a last resort the short name goes, on a backdrop, where it covers the least of the other labels.
+      var pk = 'pat:' + p.kind + ':' + p.state, ep = p.pts.reduce(function (a, q) { return q.i > a.i ? q : a; }), ex = X(ep.i), ey = Y(ep.p), kx = X(p.start), ky = Y(p.key);
+      var spots = [];
+      if (lx != null && ly != null) spots.push([lx, ly + (up ? -7 : 7), 'center', up ? 'bottom' : 'top'], [lx, ly + (up ? 18 : -18), 'center', up ? 'top' : 'bottom']);
+      if (ex != null && ey != null) spots.push([ex, ey + (up ? -8 : 8), 'right', up ? 'bottom' : 'top'], [ex, ey + (up ? 20 : -20), 'right', up ? 'top' : 'bottom']);
+      var sx = [], sy = [];
+      p.pts.forEach(function (q) { var x = X(q.i), y = Y(q.p); if (x != null) sx.push(x); if (y != null) sy.push(y); });
+      if (p.box) [p.box.top, p.box.bot].forEach(function (v) { var y = Y(v); if (y != null) sy.push(y); });
+      if (sx.length && sy.length) {
+        var xa = Math.max(0, Math.min(...sx)), xb = Math.min(W, Math.max(...sx)), yt = Math.min(...sy), yb = Math.max(...sy), fr = [0.5, 0.3, 0.7, 0.1, 0.9];
+        if (xa <= xb && yt < H && yb > 0 && (yt < 12 || yb > H - 12)) {
+          spots.push([(xa + xb) / 2, (Math.max(0,yt) + Math.min(H,yb)) / 2, 'center', 'middle']);
+        }
+        [7, 19, 31, 43].forEach(function (dy) {
+          [up, !up].forEach(function (above) { fr.forEach(function (f) { spots.push([xa + (xb - xa) * f, above ? yt - dy : yb + dy, 'center', above ? 'bottom' : 'top']); }); });
+        });
+        if (yb - yt > 40) fr.forEach(function (f) { spots.push([xa + (xb - xa) * f, (yt + yb) / 2, 'center', 'middle']); });
+      }
+      if (kx != null && ky != null) spots.push([Math.max(4, kx), ky + (up ? 14 : -14), 'left', up ? 'top' : 'bottom']);
+      spots = spots.filter(function (q) { return q[0] >= 0 && q[0] <= W && q[1] > 12 && q[1] < H - 12; });
+      var named = (short === full ? [full] : [full, short]).some(function (txt) {
+        return spots.some(function (q) { return word(txt, q[0], q[1], col, q[2], q[3], f9, pk); });
+      });
+      if (!named && spots.length) {
+        var best = spots[0], least = Infinity;
+        spots.forEach(function (q) { var c = wordCover(short, q[0], q[1], q[2], q[3], f9); if (c < least) { least = c; best = q; } });
+        word(short, best[0], best[1], col, best[2], best[3], f9, pk, true);
+      }
+    });
+    // trend line labels sit on their line: an intact line's price on the newest candle just right of it, a broken line's
+    // name where it broke. Under a rising line and over a falling one, where the line runs away from the text (else the
+    // other side, ending at the point), and never slid along by the pane's edge. If that is taken, further along the
+    // visible line (every few candles back to its first point), then a shorter text, then a little further off the
+    // line (11 or 22 px more), so a label is not lost to a crowd of other labels.
+    function tlWord(t, txts, ks, col, key, gap) {
+      var f = '600 9.5px ' + MONO, s = t.kind === 'up' ? 1 : -1;
+      ctx.font = f;
+      var ws = txts.map(function (x) { return ctx.measureText(x).width; });
+      return [3, 14, 25].some(function (off) {
+        return txts.some(function (txt, m) {
+          var w = ws[m];
+          return ks.some(function (k, n) {
+            var x = X(k), y = Y(tlAt(t, k)), g = n ? 2 : gap, ok = false;
+            if (x == null || y == null || y < 10 || y > H - 10 || x < 0 || x > W) return false;
+            wordBg = overCandles;
+            if (x + g + w + 4 <= W) ok = word(txt, x + g, y + off * s, col, 'left', s > 0 ? 'top' : 'bottom', f, key);
+            if (!ok && x - 2 - w >= 4) ok = word(txt, x - 2, y - off * s, col, 'right', s > 0 ? 'bottom' : 'top', f, key);
+            wordBg = null;
+            return ok;
+          });
+        });
+      });
+    }
+    // the candles along a line to try, nearest the preferred ones first: every few candles back to lo, at most ~40
+    function tlKs(first, from, lo) {
+      var ks = first.slice(), lo2 = Math.max(lo, Math.floor(vr.from)), st = Math.max(2, Math.ceil((from - lo2) / 40));
+      for (var k = from - st; k > lo2; k -= st) ks.push(k);
+      return ks;
+    }
+    if (S.on.tl) A.tl.forEach(function (t) {
+      var lastI = B.length - 1, key = 'tl:' + t.kind + ':' + t.touches, up = t.kind === 'up';
+      if (t.state === 'intact') {
+        var v = tlAt(t, lastI), short = 'Trend ' + fmt(v), full = (up ? 'Up trend ' : 'Down trend ') + fmt(v) + ' ×' + t.touches;
+        tlWord(t, W < 520 ? [short] : [full, short], tlKs([lastI, lastI + 5, lastI + 10, lastI + 20], lastI, t.i0), C.struct, key + ':i', bw / 2 + 6);
+        return;
+      }
+      var x = X(t.brk), y = Y(tlAt(t, t.brk)), bt = (up ? 'Up trend' : 'Down trend') + ' broken', bc = C.struct;
+      if (x != null && y != null && word(bt, x, y + (up ? 10 : -10), bc, 'center', up ? 'top' : 'bottom', '600 9.5px ' + MONO, key + ':b')) return;
+      var first = [t.brk]; for (var j = t.brk + 2; j <= Math.min(t.brk + 6, lastI); j += 2) first.push(j);
+      tlWord(t, [bt, 'Trend broken'], tlKs(first, t.brk, t.i0), bc, key + ':b', 2);
     });
     if (S.on.fib) A.fib.lv.forEach(function (l) {
-      var y = hline(l.p, A.fib.from, rgba(C.violet, l.r === 0.618 || l.r === 0.5 ? 0.7 : 0.4), [4, 3]);
-      if (y != null) word('Fib ' + l.r + '  ' + fmt(l.p), Math.max(3, X(A.fib.from) || 0), y - 2, C.violet, 'left', 'bottom', '600 9.5px ' + MONO,'fib');
+      var y = hline(l.p, A.fib.from, rgba(C.muted, l.r === 0.618 || l.r === 0.5 ? 0.7 : 0.4), [4, 3]);
+      if (y != null) word('Fib ' + l.r + '  ' + fmt(l.p), Math.max(3, X(A.fib.from) || 0), y - 2, C.muted, 'left', 'bottom', '600 9.5px ' + MONO,'fib');
       if (y != null) overlayHits.lines.push({y,key:'fib',text:'Fib '+l.r+' '+fmt(l.p),start:X(A.fib.from)});
     });
     // session bars along the bottom edge: Asia, London, New York
     if (S.on.sess && A.sess) {
       var i0 = Math.max(0, Math.floor(vr.from)), i1 = Math.min(B.length - 1, Math.ceil(vr.to));
-      [['asia', C.violet, 'Asia', 11], ['lon', C.info, 'London', 7], ['ny', C.gold, 'New York', 3]].forEach(function (r) {
+      [['asia', C.muted, 'Asia', 11], ['lon', C.info, 'London', 7], ['ny', C.gold, 'New York', 3]].forEach(function (r) {
         var f = A.sess[r[0]];
         for (var k = i0; k <= i1; k++) {
           if (!f[k]) continue;
@@ -1555,7 +1780,16 @@ import './style.css';
       });
     }
     if (S.measure) drawMeasure(ctx, W, H);
-    placed.forEach(function (o) { tag(ctx, o.l.display || o.l.text, xR, o.y, o.l.color, null, 'right'); });
+    placed.forEach(function (o) {
+      var text = o.l.display || o.l.text;
+      if (Math.abs(o.y - o.l.y) > 2) {
+        ctx.font = '600 10px ' + MONO;
+        var x = xR - ctx.measureText(text).width - 8;
+        ctx.strokeStyle = o.l.color; ctx.lineWidth = 1; ctx.beginPath();
+        ctx.moveTo(x, o.y); ctx.lineTo(x - 8, o.l.y); ctx.lineTo(x - 16, o.l.y); ctx.stroke();
+      }
+      tag(ctx, text, xR, o.y, o.l.color, S.on.vol && o.y + 7 >= H * 0.86 ? rgba(C.chart, 0.97) : null, 'right');
+    });
   }
 
   // measurement box: price change, percent, bars and elapsed time between two points
@@ -1655,7 +1889,7 @@ import './style.css';
 
   function renderSide() {
     var A = S.A;
-    if (S.tab === 'overview') renderBrief();
+    if (S.tab === 'overview') { renderBrief(); renderPatterns(); }
     if (!A) {
       ['gauge','votes','sigs','ladder','pockets','pools','sweeps'].forEach(id => put(id,''));
       put('verdict','—'); put('sumTf',S.tf); put('atrv','—');
@@ -1686,6 +1920,41 @@ import './style.css';
     $('atrv').textContent = fmt(A.atr) + ' (' + S.tf + ')';
     if (S.tab === 'overview') renderMTF(); else if (S.tab === 'levels') renderLadder(); else if (S.tab === 'setups') renderSetups(); else renderLiq();
     updateHud(); updateCountdown();
+  }
+
+  // the shapes and trend lines found on this timeframe, as text: the same objects the chart draws
+  function renderPatterns() {
+    var A = S.A, L = $('patL'); $('patTf').textContent = S.tf + ' · closed candles';
+    if (!A || A.patternCount < 31) { L.innerHTML = '<li><span class="none">Needs 31 consecutive closed candles.</span></li>'; return; }
+    var last = A.nc - 1, h = '', px = fmt, n = 0;
+    A.pat.forEach(function (p) {
+      var up = p.dir > 0, tri = patTri(p), brk = p.brk >= 0, age = last - (brk ? p.brk : p.end), failed = p.state === 'failed';
+      var st = !brk ? ['Forming', 'n'] : failed ? ['Failed', 'n'] : p.brkDir > 0 ? ['Broke up', 'b'] : ['Broke down', 's'];
+      var ago = function (n) { return n === 0 ? 'on the last closed candle' : n + (n === 1 ? ' candle' : ' candles') + ' ago'; };
+      var key = tri ? 'A close beyond either edge breaks it' : 'A close ' + (up ? 'above ' : 'below ') + px(p.key) + ' breaks it';
+      var d = p.start != null ? (p.end - p.start + 1) + ' candles. ' : '';
+      d += failed ? 'Broke ' + (p.brkDir > 0 ? 'up ' : 'down ') + ago(age) + ', then failed ' + ago(last - p.fail) + ': a close went back ' + (p.brkDir > 0 ? 'below ' : 'above ') +
+          px(p.far) + ', the other side of the shape, so its target no longer applies.'
+        : brk ? 'Broke ' + ago(age) + (p.target != null ? '; target ' + px(p.target) + ' (height ' + px(p.height) + ').' : '.')
+        : key + (tri ? '; the widest height is ' + px(p.height) + '.' : '; its height of ' + px(p.height) + ' would then point to about ' + px(up ? p.key + p.height : p.key - p.height) + '.');
+      h += '<li><span class="t">' + esc(PAT_NAME[p.kind]) + '</span><span class="pill ' + st[1] + '">' + st[0] + '</span><span class="d">' + d + '</span></li>';
+      n++;
+    });
+    A.tl.forEach(function (t) {
+      // the line's price on the newest candle, as its label on the chart shows it, against the price now
+      var up = t.kind === 'up', now = tlAt(t, A.B.length - 1), c = A.price, brk = t.state === 'broken', ago = last - t.brk;
+      var st = brk ? [up ? 'Broke down' : 'Broke up', up ? 's' : 'b'] : ['Intact', 'n'];
+      // the structure mark on its second point compares that swing with the one just before it, not with the line's
+      // first point, so a rising line's second low can be marked LL: say so where it is
+      var m2 = A.sw.filter(function (x) { return x.i === t.i1 && x.type === (up ? 'L' : 'H'); })[0], lab = m2 && m2.lab;
+      var d = 'Through two swing ' + (up ? 'lows, the later one higher' : 'highs, the later one lower') + ', ' + t.touches + ' touches. ' +
+        (lab && lab !== (up ? 'HL' : 'LH') ? 'Its second point is marked ' + lab + ' on the chart: that mark compares it with the swing ' + (up ? 'low' : 'high') + ' just before it, not with the line\'s first point. ' : '') +
+        (brk ? 'Broke ' + (ago === 0 ? 'on the last closed candle' : ago + (ago === 1 ? ' candle' : ' candles') + ' ago') + '. ' : '') +
+        'The line is at ' + px(now) + ' now; price is ' + px(Math.abs(c - now)) + (c >= now ? ' above' : ' below') + ' it.';
+      h += '<li><span class="t">' + (up ? 'Up' : 'Down') + ' trend line</span><span class="pill ' + st[1] + '">' + st[0] + '</span><span class="d">' + d + '</span></li>';
+      n++;
+    });
+    L.innerHTML = n ? h : '<li><span class="none">No pattern or trend line found on this timeframe’s closed candles.</span></li>';
   }
 
   var mtfCache = {};
@@ -1757,19 +2026,19 @@ import './style.css';
     renderSrTf();
     var A = S.A, p = A.price, lv = [];
     function add(price, name, color) { if (price != null && isFinite(price)) lv.push({ p: price, name: name, color: color }); }
-    A.sr.forEach(function (z) { add(z.mid, zoneName(z) + ' ' + S.tf + (z.hits > 1 ? ' ×' + z.hits : ''), z.kind === 'R' ? C.down : z.kind === 'S' ? C.up : C.gold); });
+    A.sr.forEach(function (z) { add(z.mid, zoneName(z) + ' ' + S.tf + (z.hits > 1 ? ' ×' + z.hits : ''), C.sr); });
     // every other timeframe's nearest support and resistance (the full set is in the table below)
     TFK.forEach(function (k) {
       if (k === S.tf) return;
       var sr = srNear(k, p, 1);
-      if (sr.R[0]) add(sr.R[0].mid, 'Resistance ' + k + (sr.R[0].hits > 1 ? ' ×' + sr.R[0].hits : ''), C.down);
-      if (sr.S[0]) add(sr.S[0].mid, 'Support ' + k + (sr.S[0].hits > 1 ? ' ×' + sr.S[0].hits : ''), C.up);
+      if (sr.R[0]) add(sr.R[0].mid, 'Resistance ' + k + (sr.R[0].hits > 1 ? ' ×' + sr.R[0].hits : ''), C.sr);
+      if (sr.S[0]) add(sr.S[0].mid, 'Support ' + k + (sr.S[0].hits > 1 ? ' ×' + sr.S[0].hits : ''), C.sr);
     });
-    A.conf.forEach(function (o) { add(o.mid, 'Confluence ' + o.tfs.join(' + '), C.gold); });
+    A.conf.forEach(function (o) { add(o.mid, 'Confluence ' + o.tfs.join(' + '), C.conf); });
     if (A.piv) ['P', 'R1', 'R2', 'R3', 'S1', 'S2', 'S3', 'PDH', 'PDL', 'PWH', 'PWL'].forEach(function (k) {
       var per = { D: 'Daily', W: 'Weekly', M: 'Monthly' }[A.piv.mode];
       var nm = { P: per + ' pivot', PDH: 'Prev day high', PDL: 'Prev day low', PWH: 'Prev week high', PWL: 'Prev week low' }[k] || (per + ' ' + k);
-      add(A.piv[k], nm, k[0] === 'R' ? C.down : k[0] === 'S' ? C.up : k[0] === 'P' && k.length > 1 && k[1] === 'W' ? C.violet : C.sub);
+      add(A.piv[k], nm, C.piv);
     });
     var n = A.B.length - 1;
     add(A.I.ema200[n], 'EMA 200', C.ema200); add(A.I.vwap[n], 'VWAP', C.vwap);
@@ -1778,14 +2047,14 @@ import './style.css';
       A.liq.above.forEach(function (x) { add(x.p, 'Hyp. short-liq level', C.up); });
       A.liq.below.forEach(function (x) { add(x.p, 'Hyp. long-liq level', C.down); });
     }
-    A.eq.forEach(function (e) { add(e.p, e.t === 'H' ? 'Equal highs' : 'Equal lows', C['gold-soft']); });
-    if (A.pools.above[0]) add(A.pools.above[0].p, 'Untaken high (liquidity)', C['gold-soft']);
-    if (A.pools.below[0]) add(A.pools.below[0].p, 'Untaken low (liquidity)', C['gold-soft']);
-    A.ob.forEach(function (o) { add((o.top + o.bot) / 2, o.dir === 1 ? 'Bull order block' : 'Bear order block', o.dir === 1 ? C.up : C.down); });
-    A.fvg.forEach(function (g) { add((g.top + g.bot) / 2, 'Fair value gap', g.dir === 1 ? C.info : C.violet); });
+    A.eq.forEach(function (e) { add(e.p, e.t === 'H' ? 'Equal highs' : 'Equal lows', C.liq); });
+    if (A.pools.above[0]) add(A.pools.above[0].p, 'Untaken high (liquidity)', C.liq);
+    if (A.pools.below[0]) add(A.pools.below[0].p, 'Untaken low (liquidity)', C.liq);
+    A.ob.forEach(function (o) { add((o.top + o.bot) / 2, o.dir === 1 ? 'Bull order block' : 'Bear order block', C.ob); });
+    A.fvg.forEach(function (g) { add((g.top + g.bot) / 2, g.dir === 1 ? 'Fair value gap ↑' : 'Fair value gap ↓', C.fvg); });
     if (A.sess && A.sess.last) {
       var asd = new Date(A.B[A.sess.last.from].t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-      add(A.sess.last.hi, 'Asia high · ' + asd, C.violet); add(A.sess.last.lo, 'Asia low · ' + asd, C.violet);
+      add(A.sess.last.hi, 'Asia high · ' + asd, C.muted); add(A.sess.last.lo, 'Asia low · ' + asd, C.muted);
     }
     S.levels.forEach(function (q) { add(q, levelInfo[q]?.label || 'My level', C['gold-soft']); });
     var step = p > 1000 ? 50 : 10, r0 = Math.floor(p / step) * step;
@@ -2245,7 +2514,7 @@ import './style.css';
     if (S.tool || !param || !param.point || (param.paneIndex != null && param.paneIndex !== 0)) return;
     var x = param.point.x, y = param.point.y;
     for (var k = SA.hits.length - 1; k >= 0; k--) { var h = SA.hits[k]; if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) { saSelect(h.id); return; } }
-    var hit = overlayHits.boxes.find(b => x >= b.x && x <= b.x+b.w && y >= b.y && y <= b.y+b.h);
+    var hit = overlayHits.boxes.findLast(b => x >= b.x && x <= b.x+b.w && y >= b.y && y <= b.y+b.h);
     if (!hit) {
       var nearest=7;
       overlayHits.lines.forEach(line => {
@@ -2260,7 +2529,7 @@ import './style.css';
     var meaning = S.A && overlayMeaning(hit?.key);
     if (meaning) {
       const other = hit.also?.map(item => '<br><b>'+esc(item.text)+'</b> · '+esc(overlayMeaning(item.key) || '')).join('') || '';
-      toast('<b>'+esc(hit.text)+'</b><br>'+esc(meaning)+other,7500);
+      toast('<b>'+esc(hit.full || hit.text)+'</b><br>'+esc(meaning)+other,7500);
     }
   });
 

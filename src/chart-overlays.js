@@ -1,8 +1,9 @@
 import {priceTick} from './level-render.js';
+import {PAT_TEXT} from './chart-patterns.js';
 
 // Responsive layer sets adapted from the Gold Terminal's Smart view.
 const desktop = {
-  minute:['sr','conf','piv','swp','eq','fvg','rsi','setups'],
+  minute:['sr','conf','piv','sess','swp','ms','rsi','setups'],
   intraday:['sr','conf','piv','sess','swp','eq','ms','ob','fvg','rsi','setups'],
   mid:['sr','conf','piv','swp','eq','ms','ob','fvg','rsi','setups'],
   swing:['sr','conf','piv','eq','ms','ob','fvg','rsi','setups']
@@ -15,8 +16,18 @@ const phone = {
 };
 export function smartLayers(frame,narrow,history){
   const group=frame==='1m'?'minute':frame==='1H'||frame==='30m'?'mid':frame==='4H'||frame==='1D'?'swing':'intraday';
-  const layers=(narrow?phone:desktop)[group];
+  const suggested=(narrow?phone:desktop)[group];
+  const layers=frame==='1D'?suggested.filter(layer=>layer!=='conf'):suggested;
   return history?[...layers,'seth']:layers;
+}
+
+export function nearestOverlayZones(zones,price){
+  let above,below;
+  for(const zone of zones){
+    if(zone.bot>price&&(!above||zone.bot<above.bot))above=zone;
+    if(zone.top<price&&(!below||zone.top>below.top))below=zone;
+  }
+  return zones.filter(zone=>zone===above||zone===below||(zone.bot<=price&&price<=zone.top));
 }
 
 export function mergeOverlayLabels(labels){
@@ -71,7 +82,20 @@ const explanations={
 };
 export function overlayMeaning(key){
   if(!key)return null;
-  const [type,value,period]=key.split(':');
+  const [type,value,period,state]=key.split(':');
+  if(type==='pat'&&Object.hasOwn(PAT_TEXT,value)){
+    const status={forming:'It is still forming.',broken:'A candle closed beyond the key line. The arrow marks the break.',
+      failed:'A later close crossed the other side of the shape. The measured target no longer applies.'};
+    return PAT_TEXT[value]+' '+(status[period]||'')+' This describes closed-candle prices.';
+  }
+  if(type==='tl'){
+    const up=value==='up', direction=up?'Rising':'Falling';
+    const points=up?'two swing lows, the later one higher':'two swing highs, the later one lower';
+    const broke=state==='b'?' It broke after a candle closed more than a quarter ATR '+(up?'below':'above')+' it.':'';
+    return direction+' trend line through '+points+'. '+period+' touches.'+broke+' Swing labels compare consecutive swings.';
+  }
+  if(type==='fvg')return (value==='1'?'Bullish gap. ':value==='-1'?'Bearish gap. ':'')+
+    'An imbalance between the first and third candle. The faint dashed outline shows the original gap and the stronger edges show the part still open.';
   if(type==='sr'){
     if(value==='flip')return 'A level that previously acted from the opposite side of price.';
     if(value==='R')return 'A resistance band made by clustering prior confirmed highs.';
