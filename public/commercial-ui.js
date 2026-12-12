@@ -22,10 +22,10 @@ async function account(){
   try{
     const x=await api('/api/account');
     const state=({demo:'Demo access',trial:'Trial active',granted:'Access granted',expired:'Trial ended',revoked:'Access revoked'})[x.state]||'Demo access';
-    text('account-state',state);
-    text('account-detail',x.expiresAt&&['trial','granted'].includes(x.state)?'Access expires '+date(x.expiresAt)+'.':
+    text('account-state',guestPreview?'Free chart access':state);
+    text('account-detail',guestPreview?'Market and Replay are free. Your key gives you access to account tools and support. No trial is required.':x.expiresAt&&['trial','granted'].includes(x.state)?'Access expires '+date(x.expiresAt)+'.':
       x.canStart?'Your account is eligible for a free 24-hour trial.':'You can open the public chart or use Demo / Replay.');
-    el('trial-form').hidden=!x.canStart;el('owner-link').hidden=!x.owner;el('sign-in').hidden=true;
+    el('trial-form').hidden=guestPreview||!x.canStart;el('owner-link').hidden=!x.owner;el('sign-in').hidden=true;
     if(el('device-panel')&&!guestPreview){el('device-panel').hidden=false;void refreshDevice();}
     if(el('sign-out'))el('sign-out').hidden=false;
   }catch(e){
@@ -123,24 +123,63 @@ function renderOwnerAccounts(){
   }
   el('owner-accounts').replaceChildren(...rows);
 }
-async function owner(message){
-  try{
-    const x=await api('/api/owner');
-    text('owner-status',message||'Owner access confirmed. Kraken market: '+(x.marketPublic?'public':'restricted')+'. Checkout: '+(x.paymentsEnabled?'open':'off')+'.');el('owner-content').hidden=false;text('account-count',x.accounts.length);
-    text('ticket-count',x.tickets.filter(t=>t.status==='open').length);
-    text('payments-state',x.paymentsEnabled?'Open':'Off');ownerAccounts=x.accounts;renderOwnerAccounts();
-    if(el('sign-out'))el('sign-out').hidden=false;
-    el('owner-tickets').replaceChildren(...(x.tickets.length?x.tickets.map(t=>{
+let dashboard,ownerRevision=0;
+function ownerFilters(){
+  return new URLSearchParams({dashboard:'1',search:el('owner-search').value.trim(),open:el('only-open').checked?'1':'0'});
+}
+function renderDashboard(){
+  ownerAccounts=dashboard.accounts;
+  renderOwnerAccounts();
+  for(const name of ['accounts','tickets','events']){
+    el('more-'+name).hidden=!dashboard.next[name];
+  }
+    el('owner-tickets').replaceChildren(...(dashboard.tickets.length?dashboard.tickets.map(t=>{
       const card=make('article',null,'ticket'), next=t.status==='open'?'closed':'open';
       card.append(make('h3',t.subject),make('p',t.body),make('p',t.status+' · '+date(t.created_at)),
         ownerAction(t.status==='open'?'Close ticket':'Reopen ticket','/api/owner/ticket',()=>({id:t.id,status:next})));
       return card;
     }):[make('p','No support tickets yet.')]));
-    el('owner-events').replaceChildren(...(x.events.length?x.events.map(t=>make('li',t.action+' · '+t.object_id+' · '+date(t.created_at))):[make('li','No owner actions yet.')]));
-  }catch(e){text('owner-status',e.message);el('owner-content').hidden=true;}
+    el('owner-events').replaceChildren(...(dashboard.events.length?dashboard.events.map(t=>make('li',t.action+' · '+t.object_id+' · '+date(t.created_at))):[make('li','No owner actions yet.')]));
+}
+async function owner(message){
+  const revision=++ownerRevision;
+  try{
+    const x=await api('/api/owner?'+ownerFilters());
+    if(revision!==ownerRevision)return;
+    dashboard=x;
+    text('owner-status',message||'Owner access confirmed. Kraken market: '+(x.marketPublic?'public':'restricted')+'.');
+    el('owner-content').hidden=false;
+    text('account-count',x.totals.accounts);
+    text('export-count',x.totals.accounts);
+    text('ticket-count',x.totals.open);
+    text('payments-state',x.paymentsEnabled?'Open':'Off');
+    renderDashboard();
+    if(el('sign-out'))el('sign-out').hidden=false;
+  }catch(e){if(revision===ownerRevision){text('owner-status',e.message);el('owner-content').hidden=true;}}
 }
 if(el('owner-content')){
-  el('owner-search').oninput=renderOwnerAccounts;
+  for(const name of ['accounts','tickets','events']){
+    const btn=el('more-'+name);
+    btn.onclick=async()=>{
+      const revision=ownerRevision;
+      btn.disabled=true;
+      try{
+        const query=new URLSearchParams({...Object.fromEntries(ownerFilters()),list:name,...dashboard.next[name]});
+        const page=await api('/api/owner?'+query);
+        if(revision!==ownerRevision)return;
+        dashboard[name].push(...page.rows);
+        dashboard.next[name]=page.next;
+        renderDashboard();
+      }catch(e){text('owner-status',e.message);}
+      finally{btn.disabled=false;}
+    };
+  }
+  let searchDelay;
+  el('owner-search').oninput=()=>{
+    clearTimeout(searchDelay);
+    searchDelay=setTimeout(()=>owner(),300);
+  };
+  el('only-open').onchange=()=>owner();
   void owner();
   if(el('archive-status'))void api('/api/owner/history').then(({frames})=>{
     text('archive-status',frames.length?frames.map(f=>f.frame+' through '+date(f.last*1000)).join(' · '):
@@ -290,6 +329,10 @@ async function refreshDevice(){
 if(el('sign-out'))el('sign-out').onclick=async event=>{
   const button=event.currentTarget;
   button.disabled=true;
-  try{await api('/api/auth/logout',{});location.assign('/login');}
+  try{
+    await api('/api/auth/logout',{});
+    try{localStorage.setItem('btc.session.changed',String(Date.now()));}catch{}
+    location.assign('/login');
+  }
   catch(error){text(el('owner-status')?'owner-status':'account-detail',error.message);button.disabled=false;}
 };

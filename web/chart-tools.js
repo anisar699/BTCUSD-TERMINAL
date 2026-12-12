@@ -102,11 +102,22 @@ function offerInstall(){
   window.addEventListener('appinstalled',()=>{button.hidden=true;hint.hidden=true;});
 }
 
-async function chartAccount(cloudflare){
+let accountRequest = 0;
+async function chartAccount(cloudflare,switchJournal){
+  const request = ++accountRequest;
   try{
     const res=await fetch('/api/account',{signal:AbortSignal.timeout(5000),cache:'no-store'});
-    if(!res.ok)return;
+    if(request!==accountRequest)return;
+    if(res.status===401){
+      byId('chartAccount').hidden=true;
+      byId('chartOwnerResearch').hidden=true;
+      switchJournal('guest');
+      return;
+    }
+    if(!res.ok){switchJournal(null);return;}
     const account=await res.json();
+    if(request!==accountRequest)return;
+    switchJournal(account.journalScope || null);
     if(!account.signedIn)return;
     byId('chartAccountState').textContent=account.owner?'Owner session':
       (account.expiresAt&&['trial','granted'].includes(account.state)?'Access until '+localDate(account.expiresAt):'Session active');
@@ -121,15 +132,17 @@ async function chartAccount(cloudflare){
       try{
         const response=await fetch('/api/auth/logout',{method:'POST',headers:{'content-type':'application/json'},body:'{}',signal:AbortSignal.timeout(8000)});
         if(!response.ok)throw Error();
+        switchJournal(null);
+        try{localStorage.setItem('btc.session.changed',String(Date.now()));}catch{}
         location.reload();
       }catch{
         byId('chartAccountState').textContent='Could not sign out. Try again.';
       }finally{button.disabled=false;}
     };
-  }catch{}
+  }catch{if(request===accountRequest)switchJournal(null);}
 }
 
-export function setupChartTools({chart,read,colors,notice,framed,cloudflare,demo}){
+export function setupChartTools({chart,switchJournal,read,colors,notice,framed,cloudflare,demo}){
   if(framed){
     byId('shareBtn').hidden=true;
     byId('guideBtn').hidden=true;
@@ -137,7 +150,21 @@ export function setupChartTools({chart,read,colors,notice,framed,cloudflare,demo
   }
   startGuide();
   if(cloudflare)offerInstall();
-  if(!demo)void chartAccount(cloudflare);
+  if(!demo){
+    const refresh=()=>chartAccount(cloudflare,switchJournal);
+    void refresh();
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){accountRequest++;switchJournal(null);}
+      else void refresh();
+    });
+    window.addEventListener('storage',event=>{
+      if(event.key!=='btc.session.changed')return;
+      accountRequest++;
+      switchJournal(null);
+      if(!document.hidden)void refresh();
+    });
+    window.addEventListener('pageshow',e=>{if(e.persisted)void refresh();});
+  }
   function save(info,brief){
     try{
       const shot=chart.takeScreenshot(true,false);

@@ -38,7 +38,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     const view = marketDisplay({snapshot, ticker:quote, candle:composed.source, tickerConnected:tradeConnected(),
       ohlcConnected:composed.source?.channel === 'trade' ? tradeConnected() : socket?.readyState === 1, error, now:time});
     const orderBook = socket?.readyState === 1 && book && time - book.at < wsFreshMs ? book :
-      snapshot && !snapshot.offlineSaved && navigator.onLine !== false && time - (snapshot.tickerAt ?? snapshot.checkedAt) < 45_000 ? snapshot : null;
+      snapshot && !snapshot.offlineSaved && navigator.onLine !== false && time - (snapshot.tickerAt ?? snapshot.checkedAt) < wsFreshMs ? snapshot : null;
     onView({frame, snapshot, bars:composed.bars, view, book:orderBook, error});
   }
 
@@ -184,7 +184,8 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
       if (!data.offlineSaved || !snapshot) snapshot = data;
       error = data.offlineSaved === true;
     } catch {
-      if (tag === expected && !controller.signal.aborted) error = true;
+      // A superseded selection changes the tag. A deadline for this selection is a real failure.
+      if (tag === expected) error = true;
     } finally {
       if (request === controller) request = null;
       if (tag === expected) update();

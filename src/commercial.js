@@ -58,6 +58,54 @@ const csvCell=v=>{
   const s=String(v??'');
   return '"'+(/^[=+\-@\t\r\n]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';
 };
+// Only the fixed definitions below supply SQL identifiers. Cursors are bound values.
+const ownerLists={
+  accounts:['account_access','user_id','user_id,created_at,trial_started_at,trial_expires_at,manual_until,revoked',100],
+  tickets:['support_ticket','id','id,subject,body,user_id,created_at,status',100],
+  events:['owner_event','id','id,action,object_id,created_at',30]
+};
+async function ownerPage(db,name,params){
+  const [table,id,fields,size]=ownerLists[name];
+  const filters=[],args=[];
+  if(name==='tickets'&&params.get('open')==='1')filters.push("status='open'");
+  if(name==='accounts'&&params.get('search')){
+    filters.push('instr(lower(user_id),lower(?))>0');
+    args.push(params.get('search').slice(0,160));
+  }
+  if(params.has('before')){
+    filters.push(' (created_at,'+id+') < (?,?)');
+    args.push(Number(params.get('before')),params.get('after'));
+  }
+  const sql='SELECT '+fields+' FROM '+table+(filters.length?' WHERE '+filters.join(' AND '):'')+
+    ' ORDER BY created_at DESC,'+id+' DESC LIMIT ?';
+  const rows=await many(db,sql,...args,size+1);
+  const more=rows.length>size;
+  if(more)rows.pop();
+  const last=rows.at(-1);
+  return {rows,next:more?{before:last.created_at,after:last[id]}:null};
+}
+
+function accessExport(db,count){
+  const fields=ownerLists.accounts[2].split(',');
+  const encoder=new TextEncoder();
+  let cursor;
+  const body=new ReadableStream({
+    start(controller){controller.enqueue(encoder.encode(fields.map(csvCell).join(',')));},
+    async pull(controller){
+      const where=cursor?' WHERE (created_at,user_id)<(?,?)':'';
+      const rows=await many(db,'SELECT '+fields.join(',')+' FROM account_access'+where+
+        ' ORDER BY created_at DESC,user_id DESC LIMIT 2000',...(cursor?[cursor.created_at,cursor.user_id]:[]));
+      if(rows.length){
+        cursor=rows.at(-1);
+        controller.enqueue(encoder.encode(rows.map(r=>'\r\n'+fields.map(k=>csvCell(r[k])).join(',')).join('')));
+      }
+      if(rows.length<2000)controller.close();
+    }
+  });
+  return new Response(body,{headers:{...headers,'content-type':'text/csv; charset=utf-8',
+    'content-disposition':'attachment; filename="btc-terminal-access.csv"','x-total-rows':String(count)}});
+}
+
 const plans={demo:{name:'Demo',status:'available'},trial:{name:'24-hour trial',status:'private_preview'},
   pro:{name:'Pro',status:'checkout_disabled',currency,offerings,settlement},marketData:'disabled',validation:'unvalidated'};
 export async function commercial(req,env,now=Date.now(),readPayment,viewer=hostedIdentity(req),verifyForm){
@@ -92,7 +140,9 @@ export async function commercial(req,env,now=Date.now(),readPayment,viewer=hoste
       return x.message?error(x.message,x.status):json(x.body,x.status);
     }
     if(path==='/api/account'&&method==='GET'){
-      return json({signedIn:true,owner:isAdmin(viewer,env),...formatAccount(await getAccess(db,viewer.id),now)});
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('btc-journal:'+viewer.id));
+      const journalScope=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+      return json({signedIn:true,journalScope,owner:isAdmin(viewer,env),...formatAccount(await getAccess(db,viewer.id),now)});
     }
     if(path==='/api/account/trial'&&method==='POST'){
       const input=await requestJson(req);
@@ -119,15 +169,28 @@ export async function commercial(req,env,now=Date.now(),readPayment,viewer=hoste
       return result.meta?.changes===0?error('Daily ticket limit reached.',429):json({id:ticket},201);
     }
     if(path==='/api/owner'&&method==='GET'){
-      return json({marketPublic:publicMarket(env),paymentsEnabled:payment.enabled,accounts:await many(db,'SELECT * FROM account_access ORDER BY created_at DESC LIMIT 100'),
-        tickets:await many(db,'SELECT id, subject, body, user_id, created_at, status FROM support_ticket ORDER BY created_at DESC LIMIT 100'),
-        events:await many(db,'SELECT action, object_id, created_at FROM owner_event ORDER BY created_at DESC LIMIT 30')});
+      const params=url.searchParams,list=params.get('list');
+      if(list){
+        if(!Object.hasOwn(ownerLists,list)||params.has('before')&&
+           (!Number.isSafeInteger(Number(params.get('before')))||!params.get('after')))return error('Invalid list or cursor.',400);
+        return json(await ownerPage(db,list,params));
+      }
+      const result={marketPublic:publicMarket(env),paymentsEnabled:payment.enabled};
+      const next={};
+      for(const name of Object.keys(ownerLists)){
+        const page=await ownerPage(db,name,params);
+        result[name]=page.rows;
+        next[name]=page.next;
+      }
+      if(params.has('dashboard')||Object.values(next).some(Boolean)){
+        result.next=next;
+        result.totals=await one(db,"SELECT (SELECT COUNT(*) FROM account_access) accounts, (SELECT COUNT(*) FROM support_ticket WHERE status='open') open");
+      }
+      return json(result);
     }
     if(path==='/api/owner/export.csv'&&method==='GET'){
-      const rows=await many(db,'SELECT * FROM account_access ORDER BY created_at DESC LIMIT 5000');
-      const fields=['user_id','created_at','trial_started_at','trial_expires_at','manual_until','revoked'];
-      return new Response([fields.map(csvCell).join(','),...rows.map(r=>fields.map(k=>csvCell(r[k])).join(','))].join('\r\n'),
-        {headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="btc-terminal-access.csv"'}});
+      const {count}=await one(db,'SELECT COUNT(*) count FROM account_access');
+      return accessExport(db,count);
     }
     if(path==='/api/owner/access'&&method==='POST'){
       const input=await requestJson(req),id=input?.id,action=input?.action,days=input?.days;

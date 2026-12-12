@@ -68,12 +68,12 @@ const explanations={
   'ms:BOS:-1':'A candle closed below a confirmed swing low in the direction of the current structure.',
   'ms:CHoCH:1':'A close above a swing high reversed the previous bearish structure.',
   'ms:CHoCH:-1':'A close below a swing low reversed the previous bullish structure.',
-  'sw:HH':'A confirmed swing high above the previous swing high.',
-  'sw:HL':'A confirmed swing low above the previous swing low.',
-  'sw:LH':'A confirmed swing high below the previous swing high.',
-  'sw:LL':'A confirmed swing low below the previous swing low.',
-  'sw:EH':'A confirmed swing high near the previous swing high.',
-  'sw:EL':'A confirmed swing low near the previous swing low.',
+  'sw:HH':'A confirmed swing high above the highest of up to six preceding swing highs.',
+  'sw:HL':'A confirmed swing low above the lowest of up to six preceding swing lows.',
+  'sw:LH':'A confirmed swing high below the highest of up to six preceding swing highs.',
+  'sw:LL':'A confirmed swing low below the lowest of up to six preceding swing lows.',
+  'sw:EH':'A confirmed swing high near the highest of up to six preceding swing highs.',
+  'sw:EL':'A confirmed swing low near the lowest of up to six preceding swing lows.',
   'ob:1':'The last down candle before a confirmed upward displacement.',
   'ob:-1':'The last up candle before a confirmed downward displacement.',
   fvg:'An imbalance between the first and third candle. The faint area was already traded through by later closed candles.',
@@ -83,6 +83,7 @@ const explanations={
 export function overlayMeaning(key){
   if(!key)return null;
   const [type,value,period,state]=key.split(':');
+  if(type==='msM')return 'Major swing (12 candles each side, 9 on daily). '+explanations['ms:'+value+':'+period];
   if(type==='pat'&&Object.hasOwn(PAT_TEXT,value)){
     const status={forming:'It is still forming.',broken:'A candle closed beyond the key line. The arrow marks the break.',
       failed:'A later close crossed the other side of the shape. The measured target no longer applies.'};
@@ -92,7 +93,7 @@ export function overlayMeaning(key){
     const up=value==='up', direction=up?'Rising':'Falling';
     const points=up?'two swing lows, the later one higher':'two swing highs, the later one lower';
     const broke=state==='b'?' It broke after a candle closed more than a quarter ATR '+(up?'below':'above')+' it.':'';
-    return direction+' trend line through '+points+'. '+period+' touches.'+broke+' Swing labels compare consecutive swings.';
+    return direction+' trend line through '+points+'. '+period+' touches.'+broke+' Swing labels use up to six previous swings of the same kind.';
   }
   if(type==='fvg')return (value==='1'?'Bullish gap. ':value==='-1'?'Bearish gap. ':'')+
     'An imbalance between the first and third candle. The faint dashed outline shows the original gap and the stronger edges show the part still open.';
@@ -123,5 +124,5 @@ export function trimFairValueGap(gap,closed,start,minimum){
     if(top<=bot)return null;
   }
   const width=top-bot, filled=1-width/(top0-bot0);
-  return filled<0.8&&width>=minimum?{...gap,top,bot,top0,bot0,filled}:null;
+  return filled<0.8&&(filled===0||width>=minimum)?{...gap,top,bot,top0,bot0,filled}:null;
 }

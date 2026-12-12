@@ -107,3 +107,37 @@ test('WebSocket promotes polled trades once, survives timeframe changes and fail
   assert.equal(views.at(-1).view.state,'Live');
   assert.equal(events.length,1);
 });
+
+test('history deadline shows a retryable failure, switching cancels silently and retry recovers',async t=>{
+  const globals={document:new EventTarget(),window:new EventTarget(),EventSource:undefined,WebSocket:undefined};
+  for(const [key,value] of Object.entries(globals)){
+    const prior=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{value,configurable:true});
+    t.after(()=>prior?Object.defineProperty(globalThis,key,prior):delete globalThis[key]);
+  }
+  t.mock.timers.enable({apis:['setTimeout','setInterval']});
+  let stalled=true;
+  const views=[];
+  t.mock.method(globalThis,'fetch',async path=>{
+    if(path.startsWith('/api/config'))return Response.json({liveEnabled:true,serverTime:Date.now()});
+    if(!path.startsWith('/api/market?'))return Response.json({data:[]});
+    if(stalled)return new Promise(()=>{});
+    return Response.json({pair:'BTC/USD',source:'Kraken Spot',frame:'5m',checkedAt:Date.now(),last:100,
+      bars:[{time:Math.floor(Date.now()/300000)*300,close:100,final:false}]});
+  });
+  const feed=createKrakenChartFeed({onView:x=>views.push(x),onAccess:()=>{},onTrade:()=>{},
+    monitorBackground:()=>false,preferRelay:true});
+  feed.select('15m');
+  await turn();
+  feed.select('5m');
+  await turn();
+  assert.equal(views.some(x=>x.error),false);
+  t.mock.timers.tick(10000);
+  await turn();
+  assert.equal(views.at(-1).error,true);
+  assert.equal(views.at(-1).view.state,'Unavailable');
+  stalled=false;
+  await feed.refresh();
+  assert.equal(views.at(-1).error,false);
+  assert.equal(views.at(-1).view.state,'Snapshot');
+});

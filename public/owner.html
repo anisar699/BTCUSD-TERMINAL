@@ -18,8 +18,8 @@
   <p id="owner-status" class="msg" role="status">Checking owner access…</p>
   <div id="owner-content" hidden>
     <section class="stats" aria-label="Account and support totals">
-      <div class="stat"><strong id="account-count">0</strong><span>Accounts shown</span></div>
-      <div class="stat"><strong id="ticket-count">0</strong><span>Open tickets shown</span></div>
+      <div class="stat"><strong id="account-count">0</strong><span>Total accounts</span></div>
+      <div class="stat"><strong id="ticket-count">0</strong><span>Open tickets</span></div>
       <div class="stat"><strong id="payments-state">Off</strong><span>Checkout</span></div>
     </section>
     <div class="admin-grid">
@@ -43,12 +43,12 @@
         <label><span>Search account ID</span><input type="search" id="owner-search" placeholder="Search account ID"></label>
         <div class="table-wrap">
           <table><thead><tr><th scope="col">Account</th><th scope="col">Access</th><th scope="col">Actions</th></tr></thead><tbody id="owner-accounts"></tbody></table>
-        </div>
+        </div><button type="button" class="btn" id="more-accounts" hidden>Load older accounts</button>
       </section>
     </div>
-    <section class="card"><h2>Support inbox</h2><div id="owner-tickets"></div></section>
-    <section class="card"><h2>Backup and research</h2><div class="actions"><a class="btn gold" href="/api/owner/export.csv">Export access CSV</a><a class="btn" href="/research">Backtest research</a></div></section>
-    <section class="card"><h2>Recent owner actions</h2><ul id="owner-events" class="plain"></ul></section>
+    <section class="card"><h2>Support inbox</h2><label><input type="checkbox" id="only-open"> Open tickets only</label><div id="owner-tickets"></div><button type="button" class="btn" id="more-tickets" hidden>Load older tickets</button></section>
+    <section class="card"><h2>Backup and research</h2><div class="actions"><a class="btn gold" href="/api/owner/export.csv">Export all accounts (<span id="export-count"></span>)</a><a class="btn" href="/research">Backtest research</a></div></section>
+    <section class="card"><h2>Recent owner actions</h2><ul id="owner-events" class="plain"></ul><button type="button" class="btn" id="more-events" hidden>Load older events</button></section>
   </div>
 </main>
 <script type="module" src="/commercial-ui.js"></script>

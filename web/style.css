@@ -30,7 +30,7 @@
   --violet: #b39ddb;
   --bsl: #ff8a65;
   --ssl: #26a69a;
-  --ob: #a78bfa;
+  --bull:#4ade80; --bear:#f87171; --ob: #a78bfa;
   --fvg: #38bdf8;
   --sr: #94a3b8;
   --conf: #fbbf24;
@@ -74,7 +74,7 @@
   --violet: #6a4cbc;
   --bsl: #d9480f;
   --ssl: #089981;
-  --ob: #6d28d9;
+  --bull:#15803d; --bear:#b91c1c; --ob: #6d28d9;
   --fvg: #075985;
   --sr: #475569;
   --conf: #854d0e;
@@ -114,7 +114,7 @@
     --violet: #6a4cbc;
     --bsl: #d9480f;
     --ssl: #089981;
-    --ob: #6d28d9;
+    --bull:#15803d; --bear:#b91c1c; --ob: #6d28d9;
     --fvg: #075985;
     --sr: #475569;
     --conf: #854d0e;
@@ -718,3 +718,19 @@ details.sa-more summary:hover { color: var(--fg); }
 .pattern-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; font-size: 12.5px; line-height: 1.45; }
 .pattern-list .t { font-weight: 600; min-width: 0; }
 .pattern-list .d, .pattern-list .none { grid-column: 1 / -1; color: var(--sub); font-size: 12px; }
+
+/* Reset view and Full view: in the chart's top-right corner, just left of the price scale (its width comes from the
+   script as --ps), so they are always one move away, also in full view when the tools have slid away */
+.chart-btns { position: absolute; z-index: 4; top: 8px; right: calc(var(--ps, 64px) + 8px); display: flex; gap: 4px; }
+.chart-btns .ghost { width: 28px; height: 28px; padding: 0; justify-content: center; background: color-mix(in srgb, var(--panel) 88%, transparent); box-shadow: 0 1px 4px var(--shadow); }
+@supports not (background: color-mix(in srgb, red 50%, transparent)) { .chart-btns .ghost { background: var(--panel); } }
+.chart-btns .ghost svg { width: 13px; height: 13px; }
+@media (hover: none) { .chart-btns { gap: 6px; } .chart-btns .ghost { width: 34px; height: 34px; } .chart-btns .ghost svg { width: 15px; height: 15px; } }
+body.full .chart-btns { top: calc(8px + env(safe-area-inset-top, 0px)); transition: top .2s ease; }
+/* while full view's tools panel is out, the corner buttons drop to just below it, so it never covers them */
+body.full:not(.idle) .chart-btns { top: calc(var(--toolsH, 0px) + 8px); }
+
+.opt .sw.dir { background:linear-gradient(135deg,var(--bull) 50%,var(--bear) 50%); }
+.legend { max-width:calc(100% - var(--ps,64px) - 152px); }
+#fullLabel { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@media (hover:none) { .handle { left:auto; transform:none; right:calc(var(--ps,64px) + 136px + env(safe-area-inset-right,0px)); } }

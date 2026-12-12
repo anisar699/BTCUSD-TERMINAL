@@ -87,3 +87,38 @@ test('ticket validation, rate limit, and owner closure',async()=>{
   const close=await commercial(request('/api/owner/ticket',owner,{id,status:'closed'}),env,when+100);
   assert.equal((await close.json()).status,'closed');
 });
+
+test('market journal scope is opaque, stable per account and distinct between members',async()=>{
+  const env=fixture();
+  const scope=async id=>(await (await commercial(request('/api/account',actor(id)),env)).json()).journalScope;
+  const a=await scope('memberA');
+  assert.match(a,/^[a-f0-9]{64}$/);
+  assert.equal(a,await scope('memberA'));
+  assert.notEqual(a,await scope('memberB'));
+});
+
+test('owner cursor handles timestamp ties, filtered tickets, older events and a complete 5001-row export',async()=>{
+  const env=fixture(),owner=actor('admin','owner@example.test');
+  const get=async path=>(await commercial(request('/api/owner?'+path,owner),env)).json();
+  const seed=(count,sql)=>env.DB.prepare('WITH RECURSIVE series(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM series WHERE n < ?) '+sql).bind(count).run();
+  seed(5001,"INSERT INTO account_access(user_id,created_at) SELECT printf('user%05d',n),100 FROM series");
+  seed(101,"INSERT INTO support_ticket(id,user_id,subject,body,created_at,status) SELECT printf('t%03d',n),'u','hi','body',100,CASE WHEN n=1 THEN 'open' ELSE 'closed' END FROM series");
+  seed(31,"INSERT INTO owner_event SELECT printf('e%03d',n),'admin','grant','u',100 FROM series");
+  const first=await get('dashboard=1');
+  assert.deepEqual(first.totals,{accounts:5001,open:1});
+  for(const [list,id] of [['tickets','t001'],['events','e001'],['accounts','user04901']]){
+    const page=await get(new URLSearchParams({list,...first.next[list]}));
+    assert.equal(page.rows[0].id??page.rows[0].user_id,id);
+    if(list!=='accounts')assert.equal(page.next,null);
+  }
+  assert.equal((await get('list=tickets&open=1')).rows[0].id,'t001');
+  assert.equal((await get('list=accounts&search=USER00001')).rows.length,1);
+  for(const path of ['/api/owner?list=tickets','/api/owner/export.csv'])
+    assert.equal((await commercial(request(path),env)).status,403);
+  const csv=await commercial(request('/api/owner/export.csv',owner),env);
+  assert.equal(csv.headers.get('x-total-rows'),'5001');
+  const lines=(await csv.text()).split('\r\n');
+  assert.equal(lines.length,5002);
+  assert.equal(new Set(lines.slice(1)).size,5001);
+  assert.match(lines.at(-1),/^"user00001"/);
+});

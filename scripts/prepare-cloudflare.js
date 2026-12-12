@@ -66,10 +66,13 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
     if(page==='commercial')html=html.replace('Pro pricing is shown for reference. The public Market chart uses Kraken BTC/USD Spot. Checkout is disabled.','The public Kraken Market chart and Replay are free to use.');
     if(page==='trial')html=html.replace(/    <ul class="perks">.*?<\/ul>\n/,'')
       .replace(/    <p class="note">By starting the trial[\s\S]*?<\/p>\n/,'')
-      .replace('<title>Free 1-day trial · BTC/USD Terminal</title>','<title>Member trial · BTC/USD Terminal</title>')
-      .replace('<h2 id="account-title">Free 1-day trial</h2>','<h2 id="account-title">Member trial</h2>')
-      .replace('Start a one-time trial on your BTC Terminal account. No card or payment is needed.','Market and Demo are already free. Sign in with an access key to check your account’s trial eligibility.');
-    if(page==='legal')html=html.replace('Your BTC Terminal account can start one 24-hour trial. The trial ends automatically.','Market and Demo are free to use. Accounts with an access key can start one 24-hour trial, which ends automatically.')
+      .replace('<title>Free 1-day trial · BTC/USD Terminal</title>','<title>Free access · BTC/USD Terminal</title>')
+      .replace('<h2 id="account-title">Free 1-day trial</h2>','<h2 id="account-title">Free access</h2>')
+      .replace('Start a one-time trial on your BTC Terminal account. No card or payment is needed.','Market and Replay are free. No trial or payment is required. An access key is for account tools and support.');
+    if(page==='support')html=html.replace(/<details><summary>How does the trial work.*?<\/details>/,
+      '<details><summary>Do I need a trial?</summary><p>No. Market and Replay are free. An access key lets you manage your account and send support tickets.</p></details>');
+    if(page==='legal')html=html.replace('No payment is due and the trial does not renew or charge automatically.','No payment is due.')
+      .replace('Your BTC Terminal account can start one 24-hour trial. The trial ends automatically.','Market and Replay are free to use. No trial or payment is required.')
       .replace('This staging site uses an emailed sign-in code. The terminal stores your email address, account identifier, trial and access dates, and support tickets that you submit.','Account sign-in uses access keys. The terminal stores account identifiers, access and trial dates, and support tickets you submit.');
   }else if(formPages.has(page)){
     html=html.replace('</body>','<script type="module" src="/cloudflare-forms.js"></script>\n</body>');

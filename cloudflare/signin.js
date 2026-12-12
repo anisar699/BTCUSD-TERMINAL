@@ -39,6 +39,7 @@ codeForm.addEventListener('submit',async event=>{
   event.submitter.disabled=true;
   try{
     await auth('verify',{challenge,code:codeForm.elements.code.value});
+    try{localStorage.setItem('btc.session.changed',String(Date.now()));}catch{}
     location.assign(destination);
   }catch(error){
     status.textContent=error.message;
@@ -58,6 +59,7 @@ ownerForm.addEventListener('submit',async event=>{
   event.submitter.disabled=true;
   try{
     await auth('owner',{key:ownerForm.elements.key.value.trim()});
+    try{localStorage.setItem('btc.session.changed',String(Date.now()));}catch{}
     location.assign(destination);
   }catch(error){
     status.textContent=error.message;
@@ -71,6 +73,7 @@ inviteForm.addEventListener('submit',async event=>{
   button.disabled=true;
   try{
     await auth('invite',{key:inviteForm.elements.key.value.trim()});
+    try{localStorage.setItem('btc.session.changed',String(Date.now()));}catch{}
     location.assign(destination);
   }catch(error){
     status.textContent=error.message;

@@ -1,10 +1,11 @@
+import {saTrack, saStats, spreadState} from '../src/setup-lifecycle.js';
 import * as LightweightCharts from 'lightweight-charts';
 import {demoBars} from '../src/market.js';
 import {parseRecording} from '../src/market-display.js';
 import {riskSize} from '../src/structure.js';
 import {mergeOverlayLabels,nearestOverlayZones,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
 import {closedChartShapes, PAT_NAME, PAT_SHORT, patTri, tlAt} from '../src/chart-patterns.js';
-import {barsAt, closedPrefix, completePeriod, contiguous, marketRegime, swings, terminalBars, trueRange, utcDay, utcWeek, wilder} from '../src/chart-data.js';
+import {dayStats, swingMarks, barsAt, closedPrefix, completePeriod, contiguous, marketRegime, swings, terminalBars, trueRange, utcDay, utcWeek, wilder} from '../src/chart-data.js';
 import {createKrakenChartFeed, getKrakenHistory} from './chart-feed.js';
 import {setupChartTools} from './chart-tools.js';
 import './style.css';
@@ -37,11 +38,11 @@ import './style.css';
     { id: 'swp',    g: 'g-liq', name: 'Sweeps (swing rejections)', sw: '--liq', on: true, desc: 'Wick beyond a swing that closed back inside' },
     { id: 'eq',     g: 'g-liq', name: 'Equal highs/lows', sw: '--liq', on: true, desc: 'Equal highs and lows where stops rest' },
     { id: 'lmap',   g: 'g-liq', name: 'Liquidity map (BSL / SSL)', sw: '--bsl', on: true, desc: 'The setup analyzer pools: equal highs/lows, swings, session levels' },
-    { id: 'ms',     g: 'g-smc', name: 'BOS / CHoCH', sw: '--struct', on: true, desc: 'Break of structure, change of character' },
-    { id: 'ob',     g: 'g-smc', name: 'Order blocks', sw: '--ob', on: true, desc: 'Last opposite candle before a displacement' },
-    { id: 'fvg',    g: 'g-smc', name: 'Fair value gaps', sw: '--fvg', on: true, desc: 'Unfilled three-candle imbalances' },
+    { id: 'ms',     g: 'g-smc', name: 'BOS / CHoCH', sw: '--struct', dir: true, on: true, desc: 'Break of structure, change of character' },
+    { id: 'ob',     g: 'g-smc', name: 'Order blocks', sw: '--ob', dir: true, on: true, desc: 'Last opposite candle before a displacement' },
+    { id: 'fvg',    g: 'g-smc', name: 'Fair value gaps', sw: '--fvg', dir: true, on: true, desc: 'Unfilled three-candle imbalances' },
     { id: 'pat',    g: 'g-smc', name: 'Chart patterns', sw: '--violet', on: false, desc: 'Double tops and bottoms, head and shoulders, triangles and flags' },
-    { id: 'tl',     g: 'g-smc', name: 'Trend lines', sw: '--struct', on: false, desc: 'Rising lines through two swing lows and falling lines through two swing highs' },
+    { id: 'tl',     g: 'g-smc', name: 'Trend lines', sw: '--struct', dir: true, on: false, desc: 'Rising lines through two swing lows and falling lines through two swing highs' },
     { id: 'ema',    g: 'g-ind', name: 'EMA 20/50/200', sw: '--ema50', on: true, desc: 'Exponential moving averages' },
     { id: 'vwap',   g: 'g-ind', name: 'VWAP', sw: '--vwap', on: true, desc: 'BTC-volume-weighted average, anchored D / W / M (* = partial)' },
     { id: 'bb',     g: 'g-ind', name: 'Bollinger', sw: '--muted', on: false, desc: 'Bollinger Bands 20, 2' },
@@ -63,7 +64,7 @@ import './style.css';
   function put(id, s) { var el = $(id); if (el.textContent !== s) el.textContent = s; return el; }
   var cssv = function (n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); };
   var C = {}, MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace', DISPLAY = '"Barlow Condensed", "Arial Narrow", sans-serif';
-  var COLOR_KEYS = ['bg', 'frame', 'chart', 'raise', 'gold-deep', 'panel', 'panel-2', 'line', 'grid', 'fg', 'sub', 'muted', 'gold', 'gold-soft', 'up', 'down', 'warn', 'info', 'violet', 'ema20', 'ema50', 'ema200', 'vwap', 'bsl', 'ssl', 'ob', 'fvg', 'sr', 'conf', 'liq', 'struct', 'piv'];
+  var COLOR_KEYS = ['bg', 'frame', 'chart', 'raise', 'gold-deep', 'panel', 'panel-2', 'line', 'grid', 'fg', 'sub', 'muted', 'gold', 'gold-soft', 'up', 'down', 'warn', 'info', 'violet', 'ema20', 'ema50', 'ema200', 'vwap', 'bsl', 'ssl', 'ob', 'fvg', 'sr', 'conf', 'liq', 'struct', 'piv', 'bull', 'bear'];
   function readColors() { COLOR_KEYS.forEach(function (k) { C[k] = cssv('--' + k); }); }
   readColors();
   function rgba(hex, a) {
@@ -357,11 +358,11 @@ import './style.css';
     var out = [];
     for (var i = 2; i < B.length; i++) {
       var a = atr[i] || atr[i - 1]; if (!a || !contiguous(B, i, 2, sec)) continue;
-      if (B[i].l > B[i - 2].h && B[i].l - B[i - 2].h >= 0.15 * a) out.push({ dir: 1, i: i - 1, top: B[i].l, bot: B[i - 2].h });
-      if (B[i].h < B[i - 2].l && B[i - 2].l - B[i].h >= 0.15 * a) out.push({ dir: -1, i: i - 1, top: B[i - 2].l, bot: B[i].h });
+      if (B[i].l > B[i - 2].h && B[i].l - B[i - 2].h >= 0.15 * a) out.push({ dir: 1, i: i - 1, a: a, top: B[i].l, bot: B[i - 2].h });
+      if (B[i].h < B[i - 2].l && B[i - 2].l - B[i].h >= 0.15 * a) out.push({ dir: -1, i: i - 1, a: a, top: B[i - 2].l, bot: B[i].h });
     }
-    var terminalATR = atr[B.length - 1] || 0;
-    var open = out.map(function (gap) { return trimFairValueGap(gap, B, gap.i + 2, 0.15 * terminalATR); }).filter(Boolean);
+
+    var open = out.map(function (gap) { return trimFairValueGap(gap, B, gap.i + 2, 0.15 * gap.a); }).filter(Boolean);
     return open.filter(function (g) { return g.dir === 1; }).slice(-4).concat(open.filter(function (g) { return g.dir === -1; }).slice(-4));
   }
   function equalLevels(B, sw, atr) {
@@ -599,111 +600,10 @@ import './style.css';
     lots = +lots.toFixed(saLotDec(set.lotStep));
     return { lots: lots, riskUsd: riskUsd, atRisk: lots * set.contract * dist, below: lots < set.minLot };
   }
-  // the life of a published setup on closed execution candles. Prices are mid candles plus the spread recorded
-  // with the setup: a long fills when the ask reaches entry and exits on the bid (stop: bid <= SL, target: bid >=
-  // TP); a short is the mirror. Rules inside a candle, whose order of prices OHLC cannot tell:
-  //  - a candle that opens beyond the stop exits at that open (the first price there was), marked as an estimate;
-  //  - a candle that reaches both the stop and a target counts as the stop (ambiguous);
-  //  - in the candle where TP1 moves the stop to entry, a close beyond entry is a breakeven exit (the close came
-  //    after TP1); a wick beyond entry with a close back inside is counted as breakeven too, marked ambiguous;
-  //  - in that same candle no later target counts once price also came back to entry: OHLC cannot tell whether
-  //    TP2 came before the return to entry, so the conservative order is TP1, then entry (marked ambiguous when a
-  //    later target was in the candle's range too);
-  //  - a gap through a stop that sits at entry pays the gap price, not breakeven: it is told as a stop hit (gap),
-  //    and the trade's status follows its result (below zero: SL; otherwise BE, the TP1 share paid more);
-  //  - targets with no share of the position are passed silently; the trade ends when nothing is left.
-  // cfg (pending candles, maximum hold, breakeven after TP1, partial split) belongs to the setup: st.cfg when it
-  // has one, so a published setup keeps the rules it was published with.
-  function saTrack(st, B, sec, cfg0) {
-    var cfg = st.cfg || cfg0, d = st.d, sp = st.sp, entry = st.entry, R0 = (entry - st.sl) * d, i0 = st.i, n = B.length;
-    var ev = [{ k: 'CREATED', t: st.t, p: entry }], out = { status: 'PENDING', ev: ev, R: 0, open: 0, fillI: null, exitI: null, amb: false, gap: false };
-    var tot = cfg.split.reduce(function (s, x) { return s + x; }, 0) || 100, split = cfg.split.map(function (x) { return x / tot; });
-    var tgt = [0, 1, 2].filter(function (q) { return split[q] > 1e-9; });   // targets that close part of the position
-    var rem = 1, real = 0, next = 0, stop = st.sl, k, fill = null, EPS = 1e-9;
-    if (!st.limit) { fill = i0; ev.push({ k: 'FILLED', t: st.t, p: entry }); out.status = 'ACTIVE'; }
-    function exitAt(px, kind, tc, extra) {
-      real += rem * (px - entry) * d / R0; rem = 0;
-      var e = { k: kind, t: tc, p: px }; if (extra) Object.keys(extra).forEach(function (q) { if (extra[q]) e[q] = extra[q]; });
-      ev.push(e);
-    }
-    for (k = i0 + 1; k < n; k++) {
-      var b = B[k], tc = b.t + sec;
-      if (fill == null) {
-        // a candle that opens beyond the stop (a gap) ends the idea before any entry: the order is cancelled
-        // the stop side is priced like a stop (long: bid = mid − half spread; short: ask)
-        var xo = b.o - d * sp / 2, xc = b.c - d * sp / 2;
-        if ((xo - st.sl) * d <= 0) { ev.push({ k: 'INVALIDATED', t: tc, p: xo }); out.status = 'INVALIDATED'; out.exitI = k; break; }
-        if ((d > 0 ? b.l + sp / 2 <= entry : b.h - sp / 2 >= entry)) { fill = k; ev.push({ k: 'FILLED', t: tc, p: entry }); out.status = 'ACTIVE'; }
-        else if ((xc - st.sl) * d <= 0) { ev.push({ k: 'INVALIDATED', t: tc, p: xc }); out.status = 'INVALIDATED'; out.exitI = k; break; }
-        else if (k - i0 >= cfg.pend) { ev.push({ k: 'EXPIRED', t: tc, p: b.c }); out.status = 'EXPIRED'; out.exitI = k; break; }
-        if (fill == null) continue;
-      }
-      var open = d > 0 ? b.o - sp / 2 : b.o + sp / 2, worst = d > 0 ? b.l - sp / 2 : b.h + sp / 2, best = d > 0 ? b.h - sp / 2 : b.l + sp / 2;
-      var close = d > 0 ? b.c - sp / 2 : b.c + sp / 2, be0 = stop === entry && next > 0;
-      // a gap through the stop: out at the first executable price, worse than the stop
-      if (k > fill && (open - stop) * d <= 0) {
-        var atEntry = be0 && Math.abs(open - entry) < 1e-9;
-        exitAt(open, atEntry ? 'BE' : 'SL_HIT', tc, { gap: true, be: be0 && !atEntry }); out.gap = true;
-        out.status = be0 && real >= -EPS ? 'BE' : 'SL'; out.exitI = k; break;
-      }
-      var hits = 0;
-      // targets count only after the candle that filled the order (its order inside the candle is unknown)
-      if (k > fill) while (next + hits < tgt.length && (best - st.tps[tgt[next + hits]]) * d >= 0) hits++;
-      if ((worst - stop) * d <= 0) {
-        out.amb = hits > 0;
-        exitAt(stop, be0 ? 'BE' : 'SL_HIT', tc, { amb: out.amb });
-        out.status = be0 ? 'BE' : 'SL'; out.exitI = k; break;
-      }
-      var moved = false, cut = false;
-      for (var h = 0; h < hits; h++) {
-        var q = tgt[next];
-        real += split[q] * (st.tps[q] - entry) * d / R0; rem -= split[q];
-        ev.push({ k: 'TP_HIT', n: q + 1, t: tc, p: st.tps[q] });
-        out.status = 'TP' + (q + 1);
-        next++;
-        if (q === 0 && cfg.be && stop !== entry) {
-          stop = entry; moved = true;
-          // price also came back to entry in this candle: the later targets in its range may have come after that
-          if ((worst - stop) * d <= 0) { cut = h + 1 < hits; break; }
-        }
-      }
-      if (rem <= EPS) { rem = 0; out.exitI = k; break; }
-      // the candle that moved the stop to entry: did price come back to entry after TP1?
-      if (moved && (worst - stop) * d <= 0) {
-        var after = (close - stop) * d <= 0, amb = !after || cut;
-        exitAt(stop, 'BE', tc, { amb: amb }); if (amb) out.amb = true;
-        out.status = 'BE'; out.exitI = k; break;
-      }
-      if (k - fill >= cfg.hold) {
-        exitAt(close, 'TIMEOUT', tc); out.status = 'TIMEOUT'; out.exitI = k; break;
-      }
-    }
-    out.fillI = fill;
-    out.R = real;
-    if (rem > 0 && fill != null && out.exitI == null) out.open = rem * ((d > 0 ? B[n - 1].c - sp / 2 : B[n - 1].c + sp / 2) - entry) * d / R0;
-    out.done = out.exitI != null;
-    return out;
-  }
   // grade: a checklist, not a probability. A >= 75, B 60-74, C below 60
   function saGrade(score) { return score >= 75 ? 'A' : score >= 60 ? 'B' : 'C'; }
-  // results per setup type x mode x session: N finished trades, share reaching TP1, average R (expectancy),
-  // profit factor and the longest run of losses, oldest first
-  function saStats(recs) {
-    var g = {};
-    recs.filter(function (r) { return r.done && r.fill != null; }).sort(function (a, b) { return a.t - b.t; }).forEach(function (r) {
-      var key = r.type + '|' + r.mode + '|' + r.sess, x = g[key] || (g[key] = { type: r.type, mode: r.mode, sess: r.sess, n: 0, tp1: 0, sum: 0, win: 0, loss: 0, run: 0, maxRun: 0 });
-      x.n++; x.sum += r.R; if (r.tp1) x.tp1++;
-      if (r.R > 0) x.win += r.R; else if (r.R < 0) x.loss -= r.R;
-      if (r.R < 0) { x.run++; x.maxRun = Math.max(x.maxRun, x.run); } else x.run = 0;
-    });
-    return Object.keys(g).map(function (k) {
-      var x = g[k];
-      return { type: x.type, mode: x.mode, sess: x.sess, n: x.n, tp1: x.n ? x.tp1 / x.n : 0, avg: x.n ? x.sum / x.n : 0, exp: x.n ? x.sum / x.n : 0,
-        pf: x.loss ? x.win / x.loss : x.win ? Infinity : 0, maxRun: x.maxRun, enough: x.n >= 30 };
-    }).sort(function (a, b) { return b.n - a.n; });
-  }
   // The analyzer over a series of closed candles. inp: { m: saMode, B: execution candles, L: liquidity-timeframe
-  // candles, X: bias-timeframe candles, H1/H4: zone timeframes, D: daily candles (Sundays folded), set: settings,
+  // candles, X: bias-timeframe candles, H1/H4: zone timeframes, D: daily candles (UTC), set: settings,
   // frozen: decisions already made live (id -> record; their levels never change), live: { i, gate, spread },
   // zc: zone cache }. Returns the liquidity pools as they stand after the last candle, every setup published
   // (with its lifecycle) and every candidate rejected (with the reason).
@@ -711,6 +611,7 @@ import './style.css';
     var m = inp.m, B = inp.B, set = inp.set, n = B.length, sec = m.sec, sp = set.spread, frozen = inp.frozen || {}, live = inp.live || {};
     var out = { pools: [], setups: [], rejected: [], atr: null, n: n, mode: m.id };
     if (n < 40) return out;
+    var contiguousStart = 0;
     var atr = wilder(trueRange(B), 14), exSw = swings(B, m.w, sec);
     structure(B, exSw, m.w, sec);
     var L = inp.L || [], lSw = L.length > 2 * m.lw + 1 ? swings(L, m.lw, m.lsec) : [];
@@ -833,6 +734,7 @@ import './style.css';
         ['entry', 'sl', 'tps', 'tpn', 'limit', 'sp', 'score', 'grade', 'checks', 'cfg'].forEach(function (f) { if (fr[f] != null) st[f] = fr[f]; });
         R = (st.entry - st.sl) * d;
       }
+      if (!fr && contiguousStart && i - contiguousStart < 39) return null;
       if (!fr && live.i === i && live.defer) return null;   // the newest candle waits for the first live quote
       st.rr = st.tps.map(function (p) { return (p - st.entry) * d / R; });
       if (!fr || fr.checks == null) {
@@ -857,7 +759,7 @@ import './style.css';
         : !(R > 0) ? 'Stop on the wrong side' : R < 0.3 * a ? 'SL too tight (' + (R / a).toFixed(2) + '× ATR)' : R > 2 * a ? 'SL too wide (' + (R / a).toFixed(2) + '× ATR)'
         : st.rr[0] < m.minRR ? 'Low R:R (' + st.rr[0].toFixed(2) + ' < ' + m.minRR + ')'
         : live.i === i && live.gate ? live.gate
-        : live.i === i && live.spread > Math.max(set.maxSpread, 0.25 * R) ? 'Spread $' + live.spread.toFixed(2) + ' above limit'
+        : live.i === i && spreadState(live.spread,set.maxSpread) === 'above' ? 'Spread $' + live.spread.toFixed(2) + ' above limit'
         : 'ABC'.indexOf(st.grade) > 'ABC'.indexOf(set.minGrade) ? 'Grade ' + st.grade + ' (below ' + set.minGrade + ')' : null;
       if (why) { st.why = why; st.liveRej = live.i === i && (why === live.gate || /^Spread/.test(why)); out.rejected.push(st); return null; }
       // the rules a setup is published with stay with it (a later settings change does not re-run its trade)
@@ -878,6 +780,10 @@ import './style.css';
     }
     // walk the closed execution candles -------------------------------------------------------------------------
     for (var i = 1; i < n; i++) {
+      if (B[i].t !== B[i-1].t + sec) {
+        contiguousStart = i;
+        watches = []; pools = []; runs = {}; disp = {}; broken = {};
+      }
       var b = B[i], pb = B[i - 1], a = atr[i], T0 = b.t, T1 = b.t + sec;
       var buf = Math.max(0.10, 0.05 * (a || 0), 2 * sp), tol = Math.max(0.15, 0.10 * (a || 0));
       while (exN < exSw.length && exSw[exN].i + m.w < i) exN++;
@@ -942,7 +848,7 @@ import './style.css';
       // experimental D: the candle after a sweep confirmation or a break leaves a fair value gap; a limit at its middle
       var dp = disp[i - 1];
       if (set.types.D && dp && i >= 2) {
-        var g0 = B[i - 2], gap = dp.d > 0 ? (b.l > g0.h ? [g0.h, b.l] : null) : (b.h < g0.l ? [b.h, g0.l] : null);
+        var g0 = B[i - 2], gap = !contiguous(B,i,2,sec) ? null : dp.d > 0 ? (b.l > g0.h ? [g0.h, b.l] : null) : (b.h < g0.l ? [b.h, g0.l] : null);
         if (gap) make('D', dp.d, i, { limit: (gap[0] + gap[1]) / 2 + dp.d * sp / 2, x: dp.x, strong: dp.strong, S: dp.S, via: 'FVG ' + gap[0].toFixed(2) + '–' + gap[1].toFixed(2), body: Math.abs(B[i - 1].c - B[i - 1].o) });
       }
       [1, -1].forEach(function (d) {
@@ -1081,6 +987,13 @@ import './style.css';
     A.nc = Bc.length;
     A.regime = marketRegime(Bc,I.atr);
     A.swp = sweeps(Bc, sw, sn, sec);
+    A.swl = swingMarks(sw);
+    // major structure: the same break and sweep rules on swings three times as wide (12 candles each side, 9 on 1D).
+    // structure() follows only the latest swing, so an older major high or low (a day's low, the start of the leg) is
+    // forgotten once a newer swing forms; these keep it, and the chart marks a close or a wick through it.
+    var snM = sn * 3, swM = swings(Bc, snM, sec);
+    A.msM = structure(Bc, swM, snM, sec); A.swpM = sweeps(Bc, swM, snM, sec);
+
     A.sess = sessions(B, sec);
     A.pools = pools(Bc, sw, price);
     A.vp = visibleProfile(B);
@@ -1266,9 +1179,9 @@ import './style.css';
     if (x0 == null || y0 == null || y1 == null) return null;
     x0 = Math.max(0, x0 - Math.max(1, ts.options().barSpacing) / 2);
     if (x0 > W) return null;
-    var y = Math.min(y0, y1), h = Math.max(1, Math.abs(y1 - y0));
+    var y = Math.min(y0, y1), h = Math.abs(y1 - y0);
     ctx.fillStyle = fill; ctx.fillRect(x0, y, W - x0, h);
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.moveTo(x0, y + h - 0.5); ctx.lineTo(W, y + h - 0.5); ctx.stroke(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(W, y0); ctx.moveTo(x0, y1); ctx.lineTo(W, y1); ctx.stroke(); }
     return { x: x0, y: y, h: h };
   }
   function tag(ctx, text, x, y, color, bg, align) {
@@ -1372,18 +1285,21 @@ import './style.css';
       var y = Y(o.mid); if (y == null) return;
       ctx.strokeStyle = rgba(C.conf, 0.55); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); ctx.stroke();
     });
-    // an order block: purple whichever way it points, solid edges and a light fill; a tested block (price came back
-    // to it) is fainter
+    // an order block: green when bullish, red when bearish (chart review 10 Dec 2026), solid edges and a light fill; a
+    // tested block (price came back to it) is fainter
     if (S.on.ob) OBZ.forEach(function (o) {
-      box(ctx, o.i, o.top, o.bot, W, rgba(C.ob, o.tested ? 0.03 : 0.09), rgba(C.ob, o.tested ? (bw < 4 ? 0.22 : 0.4) : 0.75));
+      var oc = o.dir === 1 ? C.bull : C.bear;
+      box(ctx, o.i, o.top, o.bot, W, rgba(oc, o.tested ? 0.035 : 0.1), rgba(oc, o.tested ? (bw < 4 ? 0.25 : 0.45) : 0.8));
     });
-    // a gap: blue with dashed edges. The part still open is shaded, the part already filled keeps only a faint outline.
+    // a gap: green or red like an order block, but dashed edges and a lighter fill, so the two kinds stay apart. The
+    // part still open is shaded, the part already filled keeps only a faint outline.
     // Where an order block already shades the same prices the gap adds its outline only, so the fills never stack.
     if (S.on.fvg) FVZ.forEach(function (g) {
       var clear = 'rgba(0,0,0,0)', under = S.on.ob && OBZ.some(function (o) { return Math.min(o.top, g.top) - Math.max(o.bot, g.bot) > 0; });
       ctx.setLineDash([4, 3]);
-      if (g.filled > 0.02) box(ctx, g.i, g.top0, g.bot0, W, clear, rgba(C.fvg, 0.3));
-      box(ctx, g.i, g.top, g.bot, W, under ? clear : rgba(C.fvg, 0.055), rgba(C.fvg, 0.8));
+      var gc = g.dir === 1 ? C.bull : C.bear;
+      if (g.filled > 0.02) box(ctx, g.i, g.top0, g.bot0, W, clear, rgba(gc, 0.3));
+      box(ctx, g.i, g.top, g.bot, W, under ? clear : rgba(gc, 0.045), rgba(gc, 0.8));
       ctx.setLineDash([]);
     });
     if (S.on.fib) {
@@ -1426,7 +1342,7 @@ import './style.css';
       taken.push({ x: x, y: y, w: w, h: h }); return true;
     }
     // set while a zone's label is placed: a label that lands over candles gets a backdrop so it reads clearly
-    var wordBg = null;
+    var wordBg = null, wordPill = null;   // wordPill: a colour, the label is written on a filled tag of it
     function overCandles(x0, y0, w, h) {
       for (var k = Math.max(0, Math.floor(vr.from)); k <= Math.min(B.length - 1, Math.ceil(vr.to)); k++) {
         var xc = X(k); if (xc == null || xc + bw / 2 < x0 || xc - bw / 2 > x0 + w) continue;
@@ -1458,6 +1374,14 @@ import './style.css';
       if (x < 0 || x > W || y0 + h < 0 || y0 > H || w + 4 > W) return false;
       if (!free(x0 - 2, y0 - 1, w + 4, h + 2)) { if (!force) return false; taken.push({ x: x0 - 2, y: y0 - 1, w: w + 4, h: h + 2 }); }
       var inVol = S.on.vol && y0 + h >= H * 0.86;   // over the volume bars
+      if (wordPill) {
+        ctx.fillStyle = wordPill; ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x0 - 3, y0 - 2, w + 6, h + 3, 3); else ctx.rect(x0 - 3, y0 - 2, w + 6, h + 3);
+        ctx.fill();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = C.chart; ctx.fillText(text, x0, y0);
+        if (key) overlayHits.boxes.push({ x: x0 - 3, y: y0 - 3, w: w + 6, h: h + 6, key: key, text: text });
+        return true;
+      }
       if (force || inVol || (wordBg && wordBg(x0, y0, w, h))) { ctx.fillStyle = rgba(C.chart, force || inVol ? 0.95 : 0.82); ctx.fillRect(x0 - 3, y0 - 1, w + 6, h + 2); }
       ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
       ctx.lineWidth = 3; ctx.strokeStyle = rgba(C.chart, 0.9); ctx.strokeText(text, x0, y0);
@@ -1467,6 +1391,7 @@ import './style.css';
     }
     // the DOM legend sits over the top-left corner: keep canvas labels out from under it
     if (legendBox) taken.push(legendBox);
+    if (btnBox) taken.push(btnBox);
 
     // ---- lines, collecting labels for the right-hand column ----
     var profW = 0;
@@ -1493,7 +1418,7 @@ import './style.css';
     }
     if (S.on.piv && A.piv) {
       var pv = A.piv;
-      ['P','R1','R2','R3','S1','S2','S3','PDH','PDL','PWH','PWL'].map(name => [name,C.piv]).forEach(function (d) {
+      ['P','R1','R2','R3','S1','S2','S3','PDH','PDL','PWH','PWL'].map(name => [name,name === 'P' ? C.piv : /^(R|PDH|PWH)/.test(name) ? C.bear : C.bull]).forEach(function (d) {
         var v = pv[d[0]]; if (v == null) return;
         var major = d[0] === 'P' || d[0] === 'R1' || d[0] === 'S1' || d[0].length > 2;
         var start = d[0].startsWith('PD') ? pv.dayStart : d[0].startsWith('PW') ? pv.weekStart : pv.start;
@@ -1557,6 +1482,8 @@ import './style.css';
       if (placed.length >= cap) return;
       var display = l.display || l.text;
       var w = ctx.measureText(display).width + 8, tries = [l.y, l.y - 15, l.y + 15, l.y - 30, l.y + 30];
+      // a level up under Reset view and Full view (the chart's top corner) moves to just below them, tied to its price
+      if (btnBox && l.y - 7 < btnBox.y + btnBox.h) tries.push(btnBox.y + btnBox.h + 8, btnBox.y + btnBox.h + 23);
       if (w > xR) return;
       for (var q = 0; q < tries.length; q++) {
         var y = tries[q];
@@ -1572,47 +1499,83 @@ import './style.css';
 
     // ---- on-chart marks, most telling first so they win any overlap: setups, then structure ----
     saDrawTop(ctx, W, word, right, 'marks');
-    if (S.on.swp) A.swp.forEach(function (s) {
-      if (s.i < vr.from - 2 || s.i > vr.to + 2) return;
-      var x = X(s.i), x0 = X(s.from), y = Y(s.p), ye = Y(s.ext); if (x == null || x0 == null || y == null || ye == null) return;
-      var col = C.liq, up = s.side === 'buy';
-      ctx.strokeStyle = rgba(col, 0.8); ctx.lineWidth = 1; ctx.setLineDash([1, 2]);
-      ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = col; ctx.beginPath();
-      if (up) { ctx.moveTo(x - 4, ye - 10); ctx.lineTo(x + 4, ye - 10); ctx.lineTo(x, ye - 4); }
-      else { ctx.moveTo(x - 4, ye + 10); ctx.lineTo(x + 4, ye + 10); ctx.lineTo(x, ye + 4); }
-      ctx.closePath(); ctx.fill();
-      word('SWEEP', x, up ? ye - 12 : ye + 12, col, 'center', up ? 'bottom' : 'top', '700 9.5px ' + MONO,'sweep:'+s.side);
-    });
+    // a break: green up, red down. CHoCH (the first break against the trend) is a solid line with its name on a filled
+    // tag; BOS a dashed line and plain text. A break of a major swing (A.msM: an older high or low the latest swing no
+    // longer tracks) is a thicker line marked Major; where it is the same break as the latest swing's it is drawn once.
+    // Breaks are drawn before sweeps and their label is never lost: with a sweep or another label in the way it moves
+    // along its line or to the other side, and last of all is written on a backdrop (chart review 10 Dec 2026: a BOS
+    // one candle after a SWEEP of the same swing showed only SWEEP, so a close through read as a rejection).
     if (S.on.ms) {
-      A.ms.breaks.slice(-6).forEach(function (b) {
-        if (b.to < vr.from - 5) return;
-        var y = Y(b.p), x0 = X(b.from), x1 = X(b.to); if (y == null || x0 == null || x1 == null) return;
-        var col = C.struct;
-        ctx.strokeStyle = rgba(col, 0.85); ctx.setLineDash(b.kind === 'CHoCH' ? [5, 3] : [2, 2]); ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x1, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
-        word(b.kind + (b.dir === 1 ? ' ↑' : ' ↓'), (x0 + x1) / 2, y + (b.dir === 1 ? -2 : 2), col, 'center', b.dir === 1 ? 'bottom' : 'top', '700 9.5px ' + MONO,'ms:'+b.kind+':'+b.dir);
-      });
-      var swept = {}; if (S.on.swp) A.swp.forEach(function (x) { swept[x.i] = 1; });
-      A.sw.slice(-24).forEach(function (s) {
-        if (!s.lab || s.i < vr.from || s.i > vr.to || swept[s.i]) return;
-        var x = X(s.i), y = Y(s.p); if (x == null || y == null) return;
-        var col = C.struct;
-        word(s.lab, x, y + (s.type === 'H' ? -4 : 4), col, 'center', s.type === 'H' ? 'bottom' : 'top', '600 9px ' + MONO,'sw:'+s.lab);
+      var mjr = A.msM.breaks.slice(-4), mk = {};
+      mjr.forEach(function (b) { mk[b.from + ':' + b.to] = 1; });
+      A.ms.breaks.slice(-6).filter(function (b) { return !mk[b.from + ':' + b.to]; }).map(function (b) { return { b: b, major: false }; })
+        .concat(mjr.map(function (b) { return { b: b, major: true }; })).forEach(function (o) {
+          var b = o.b; if (b.to < vr.from - 5) return;
+          var y = Y(b.p), x0 = X(b.from), x1 = X(b.to); if (y == null || x0 == null || x1 == null) return;
+          var col = b.dir === 1 ? C.bull : C.bear, ch = b.kind === 'CHoCH', yl = Math.round(y) + 0.5;
+          ctx.strokeStyle = rgba(col, 0.9); ctx.setLineDash(ch || o.major ? [] : [3, 3]); ctx.lineWidth = o.major ? 2 : ch ? 1.5 : 1;
+          ctx.beginPath(); ctx.moveTo(x0, yl); ctx.lineTo(x1, yl); ctx.stroke(); ctx.setLineDash([]);
+          var t = (o.major ? 'Major ' : '') + b.kind + (b.dir === 1 ? ' ↑' : ' ↓'), f = '700 9.5px ' + MONO;
+          var key = (o.major ? 'msM:' : 'ms:') + b.kind + ':' + b.dir, side = b.dir === 1 ? -1 : 1, gap = ch ? 4 : 2, spots = [];
+          [0.5, 0.75, 0.25, 0.9].forEach(function (k) { spots.push([x0 + (x1 - x0) * k, side]); });
+          [0.5, 0.75, 0.25].forEach(function (k) { spots.push([x0 + (x1 - x0) * k, -side]); });
+          wordPill = ch ? col : null;
+          var put = spots.some(function (sp) { return word(t, sp[0], y + sp[1] * gap, col, 'center', sp[1] > 0 ? 'top' : 'bottom', f, key); });
+          if (!put) word(t, spots[0][0], y + side * gap, col, 'center', side > 0 ? 'top' : 'bottom', f, key, true);
+          wordPill = null;
+        });
+    }
+    // sweeps of the latest swings and of the major ones (the same sweep once)
+    if (S.on.swp) {
+      var seenSw = {}, allSw = A.swp.slice();
+      A.swp.forEach(function (s) { seenSw[s.i + ':' + s.p] = 1; });
+      A.swpM.slice(-6).forEach(function (s) { if (!seenSw[s.i + ':' + s.p]) allSw.push(s); });
+      allSw.forEach(function (s) {
+        if (s.i < vr.from - 2 || s.i > vr.to + 2) return;
+        var x = X(s.i), x0 = X(s.from), y = Y(s.p), ye = Y(s.ext); if (x == null || x0 == null || y == null || ye == null) return;
+        var col = C.liq, up = s.side === 'buy';
+        ctx.strokeStyle = rgba(col, 0.8); ctx.lineWidth = 1; ctx.setLineDash([1, 2]);
+        ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = col; ctx.beginPath();
+        if (up) { ctx.moveTo(x - 4, ye - 10); ctx.lineTo(x + 4, ye - 10); ctx.lineTo(x, ye - 4); }
+        else { ctx.moveTo(x - 4, ye + 10); ctx.lineTo(x + 4, ye + 10); ctx.lineTo(x, ye + 4); }
+        ctx.closePath(); ctx.fill();
+        word('SWEEP', x, up ? ye - 12 : ye + 12, col, 'center', up ? 'bottom' : 'top', '700 9.5px ' + MONO, 'sweep:' + s.side) ||
+          word('SWEEP', x, up ? ye - 24 : ye + 24, col, 'center', up ? 'bottom' : 'top', '700 9.5px ' + MONO, 'sweep:' + s.side);
       });
     }
+    // swing marks (swingMarks: against the recent top or bottom). A candle that is a swing high and a swing low (an
+    // outside candle) gets both; where its own candle swept the same side, the mark goes beyond SWEEP and its triangle.
+    if (S.on.ms) {
+      var sweptAt = {}; if (S.on.swp) A.swp.forEach(function (x) { sweptAt[x.i + (x.side === 'buy' ? 'H' : 'L')] = 1; });
+      var sw0 = Math.max(0, A.sw.length - 24);
+      A.sw.forEach(function (s, si) {
+        var lab = A.swl[si];
+        if (si < sw0 || !lab || s.i < vr.from || s.i > vr.to) return;
+        var x = X(s.i), y = Y(s.p); if (x == null || y == null) return;
+        var off = sweptAt[s.i + s.type] ? 26 : 4;
+        word(lab, x, y + (s.type === 'H' ? -off : off), rgba(C.struct, 0.85), 'center', s.type === 'H' ? 'bottom' : 'top', '600 9px ' + MONO, 'sw:' + lab);
+      });
+    }
+    // order blocks and gaps say where they are, low to high (and "tested", or how much of a gap is filled): inside the
+    // box when it is tall enough for a line of text, else just outside its edge (below a bullish block, above a
+    // bearish one; a thin gap on its middle). First choice is the free space right of the last candle, inside the box
+    // but over no candle; else as far right as the right-hand labels allow, then the box's start, and for a box too
+    // short for its text, starting left of it. Where other labels leave no room it tries the box's top and bottom
+    // lines, then the text without its note, the short name with the prices, and last the short name (prices never rounded).
     var xLast = X(B.length - 1);
-    function zoneWord(name, short, lo, hi, i, col, key, edge, tail, compact = false) {
+    function zoneWord(name, short, lo, hi, i, col, key, edge, tail) {
       var yT = Y(hi), yB = Y(lo), x = X(i); if (yT == null || yB == null || x == null || yB < 0 || yT > H) return;
       yT = Math.max(yT, 0); yB = Math.min(yB, H);   // a box running off the pane is labelled on the part in view
       var f = (key.indexOf('fvg') === 0 ? '700' : '600') + ' 9.5px ' + MONO, inside = yB - yT >= 13, mid = inside || !edge;
-      var full = fmt(lo) + '–' + fmt(hi), whole = fmt(lo, 0) + '–' + fmt(hi, 0);
+      // the prices are always written in full: a label too short for them drops the name, then the prices (a tap gives
+      // them), never rounds them (chart review 10 Dec 2026: zooming out turned 3,690.56 into 3,691, so the price seemed to move)
+      var full = fmt(lo) + '–' + fmt(hi);
       var spots = [[mid ? (yT + yB) / 2 : edge > 0 ? yB + 2 : yT - 2, mid ? 'middle' : edge > 0 ? 'top' : 'bottom']];
       if (inside && yB - yT >= 26) spots.push([yT + 2, 'top'], [yB - 2, 'bottom']);
       var xr = xLast == null ? null : xLast + bw / 2 + 8, x0 = Math.max(3, x + (mid ? 4 : 0));
       // the kind and its arrow are kept longest: a tap gives the prices of a label too short for them
-      var label = compact ? short : name;
-      var texts = (tail ? [label + ' ' + full + tail] : []).concat([label + ' ' + full, short + ' ' + full, label + ' ' + whole, short + ' ' + whole, short]);
+      var texts = (tail ? [name + ' ' + full + tail] : []).concat([name + ' ' + full, short + ' ' + full, short]);
       ctx.font = f;
       for (var a = 0; a < texts.length; a++) {
         // where it goes: right of the last candle if the text fits there, else as far right as other labels allow
@@ -1638,21 +1601,26 @@ import './style.css';
       if (xr != null && xr > x && xr + sw < W - 2) cands.unshift(xr);
       for (xx = Math.min(W - sw - 4, xr != null ? xr - 14 : W); xx > x0 && cands.length < 40; xx -= 14) cands.push(xx);
       var sps = spots.slice();   // and a little above or below the usual places, still against the box
-      spots.forEach(function (sp) { [-12, 12, -24, 24].forEach(function (d) { sps.push([sp[0] + d, sp[1]]); }); });
+      // a gap's name stays on the gap itself: moved above or below it, it read as a different price
+      spots.forEach(function (sp) { [-12, 12, -24, 24].forEach(function (d) { if (edge || (sp[0] + d >= yT + 5 && sp[0] + d <= yB - 5)) sps.push([sp[0] + d, sp[1]]); }); });
       cands.forEach(function (cx) { sps.forEach(function (sp) { var cv = wordCover(short, cx, sp[0], 'left', sp[1], f) + (sp === spots[0] || spots.indexOf(sp) >= 0 ? 0 : 1); if (!best || cv < best.cv) best = { cv: cv, x: cx, sp: sp }; }); });
+      // a tested zone does not push its name over other labels (chart review 10 Dec 2026: piled labels on 1H)
+      if (tail && tail.indexOf('tested') >= 0) return;
+      // nor does a gap whose name finds no free place on the gap itself (it would cover another label)
+      if (!edge && best && wordCover(short, best.x, best.sp[0], 'left', best.sp[1], f) > 0) return;
       if (best && word(short, best.x, best.sp[0], col, 'left', best.sp[1], f, key, true)) overlayHits.boxes[overlayHits.boxes.length - 1].full = name + ' ' + full + (tail || '');
     }
     var narrowLbl = W < 520;
     function nearFirst(list, mid) { var p = A.price; return list.slice().sort(function (a, b) { return (a.tested ? 1 : 0) - (b.tested ? 1 : 0) || Math.abs(mid(a) - p) - Math.abs(mid(b) - p); }); }
     if (S.on.ob) nearFirst(OBZ, function (o) { return (o.top + o.bot) / 2; }).forEach(function (o) {
       if (far && o.tested) return;
-      var ar = o.dir === 1 ? '↑ ' : '↓ ', nm = ar + (o.dir === 1 ? 'Bull OB' : 'Bear OB');
-      zoneWord(nm, ar + 'OB', o.bot, o.top, o.i, C.ob, 'ob:' + o.dir, o.dir === 1 ? 1 : -1, o.tested ? ' · tested' : '', narrowLbl);
+      var ar = o.dir === 1 ? '↑ ' : '↓ ', nm = ar + (narrowLbl ? 'OB' : o.dir === 1 ? 'Bull OB' : 'Bear OB');
+      zoneWord(nm, ar + 'OB', o.bot, o.top, o.i, o.dir === 1 ? C.bull : C.bear, 'ob:' + o.dir, o.dir === 1 ? 1 : -1, o.tested ? ' · tested' : '');
     });
     if (S.on.fvg) nearFirst(FVZ, function (g) { return (g.top + g.bot) / 2; }).forEach(function (g) {
       var pct = Math.round((g.filled || 0) * 100), nm = (g.dir === 1 ? '↑ ' : '↓ ') + 'FVG';
       if (far && pct >= 50) return;
-      zoneWord(nm, nm, g.bot0 != null ? g.bot0 : g.bot, g.top0 != null ? g.top0 : g.top, g.i, C.fvg, 'fvg:' + g.dir, 0, pct >= 5 ? ' · ' + pct + '% filled' : '');
+      zoneWord(nm, nm, g.bot0 != null ? g.bot0 : g.bot, g.top0 != null ? g.top0 : g.top, g.i, g.dir === 1 ? C.bull : C.bear, 'fvg:' + g.dir, 0, pct >= 5 ? ' · ' + pct + '% filled' : '');
     });
     // chart patterns: the defining points joined by a thin line, the key line dashed, an arrow on the candle that broke it,
     // a dotted target, and the name above or below. A broken trend line is named where it broke.
@@ -1788,7 +1756,10 @@ import './style.css';
         ctx.strokeStyle = o.l.color; ctx.lineWidth = 1; ctx.beginPath();
         ctx.moveTo(x, o.y); ctx.lineTo(x - 8, o.l.y); ctx.lineTo(x - 16, o.l.y); ctx.stroke();
       }
-      tag(ctx, text, xR, o.y, o.l.color, S.on.vol && o.y + 7 >= H * 0.86 ? rgba(C.chart, 0.97) : null, 'right');
+      ctx.font = '600 10px ' + MONO;
+      const labelWidth = ctx.measureText(text).width + 8;
+      const backdrop = (S.on.vol && o.y + 7 >= H * 0.86) || overCandles(xR-labelWidth,o.y-7,labelWidth,14);
+      tag(ctx, text, xR, o.y, o.l.color, backdrop ? rgba(C.chart, 0.97) : null, 'right');
     });
   }
 
@@ -1818,10 +1789,15 @@ import './style.css';
     ctx.fillStyle = '#0d0c0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(l1, bx + bw2 / 2, by + 11); ctx.font = '500 10.5px ' + MONO; ctx.fillText(l2, bx + bw2 / 2, by + 26); ctx.textAlign = 'left';
   }
-  var legendBox = null;
+  var legendBox = null, btnBox = null;
   function measureLegend() {
     var lg = document.querySelector('.legend'), cr = $('chart').getBoundingClientRect(), lr = lg && lg.getBoundingClientRect();
     legendBox = lr && lr.width ? { x: lr.left - cr.left, y: lr.top - cr.top, w: lr.width + 6, h: lr.height + 4 } : null;
+    // the corner buttons sit just left of the price scale, whatever its width
+    var psw = 0; try { psw = chart.priceScale('right').width(); } catch (x) {}
+    if (psw > 0) document.documentElement.style.setProperty('--ps', Math.round(psw) + 'px');
+    var bb = $('chartBtns'), br = bb && bb.getBoundingClientRect();
+    btnBox = br && br.width ? { x: br.left - cr.left - 4, y: br.top - cr.top - 4, w: br.width + 8, h: br.height + 8 } : null;
   }
   if (window.ResizeObserver) new ResizeObserver(function () { measureLegend(); overlay.refresh(); }).observe(document.querySelector('.legend'));
   window.addEventListener('resize', measureLegend);
@@ -1944,11 +1920,12 @@ import './style.css';
       // the line's price on the newest candle, as its label on the chart shows it, against the price now
       var up = t.kind === 'up', now = tlAt(t, A.B.length - 1), c = A.price, brk = t.state === 'broken', ago = last - t.brk;
       var st = brk ? [up ? 'Broke down' : 'Broke up', up ? 's' : 'b'] : ['Intact', 'n'];
-      // the structure mark on its second point compares that swing with the one just before it, not with the line's
-      // first point, so a rising line's second low can be marked LL: say so where it is
-      var m2 = A.sw.filter(function (x) { return x.i === t.i1 && x.type === (up ? 'L' : 'H'); })[0], lab = m2 && m2.lab;
+      // the mark drawn on its second point (swingMarks) compares that swing with the last six of its kind, not with the
+      // line's first point, so a rising line's second low can be marked LL: say so where it is
+      var k2 = -1; A.sw.forEach(function (x, k) { if (x.i === t.i1 && x.type === (up ? 'L' : 'H')) k2 = k; });
+      var lab = k2 >= 0 && A.swl ? A.swl[k2] : null;
       var d = 'Through two swing ' + (up ? 'lows, the later one higher' : 'highs, the later one lower') + ', ' + t.touches + ' touches. ' +
-        (lab && lab !== (up ? 'HL' : 'LH') ? 'Its second point is marked ' + lab + ' on the chart: that mark compares it with the swing ' + (up ? 'low' : 'high') + ' just before it, not with the line\'s first point. ' : '') +
+        (lab && lab !== (up ? 'HL' : 'LH') ? 'Its second point is marked ' + lab + ' on the chart: that mark compares it with the last six swing ' + (up ? 'lows' : 'highs') + ', not with the line\'s first point. ' : '') +
         (brk ? 'Broke ' + (ago === 0 ? 'on the last closed candle' : ago + (ago === 1 ? ' candle' : ' candles') + ' ago') + '. ' : '') +
         'The line is at ' + px(now) + ' now; price is ' + px(Math.abs(c - now)) + (c >= now ? ' above' : ' below') + ' it.';
       h += '<li><span class="t">' + (up ? 'Up' : 'Down') + ' trend line</span><span class="pill ' + st[1] + '">' + st[0] + '</span><span class="d">' + d + '</span></li>';
@@ -2038,7 +2015,7 @@ import './style.css';
     if (A.piv) ['P', 'R1', 'R2', 'R3', 'S1', 'S2', 'S3', 'PDH', 'PDL', 'PWH', 'PWL'].forEach(function (k) {
       var per = { D: 'Daily', W: 'Weekly', M: 'Monthly' }[A.piv.mode];
       var nm = { P: per + ' pivot', PDH: 'Prev day high', PDL: 'Prev day low', PWH: 'Prev week high', PWL: 'Prev week low' }[k] || (per + ' ' + k);
-      add(A.piv[k], nm, C.piv);
+      add(A.piv[k], nm, k === 'P' ? C.piv : /^(R|PDH|PWH)/.test(k) ? C.bear : C.bull);
     });
     var n = A.B.length - 1;
     add(A.I.ema200[n], 'EMA 200', C.ema200); add(A.I.vwap[n], 'VWAP', C.vwap);
@@ -2050,8 +2027,8 @@ import './style.css';
     A.eq.forEach(function (e) { add(e.p, e.t === 'H' ? 'Equal highs' : 'Equal lows', C.liq); });
     if (A.pools.above[0]) add(A.pools.above[0].p, 'Untaken high (liquidity)', C.liq);
     if (A.pools.below[0]) add(A.pools.below[0].p, 'Untaken low (liquidity)', C.liq);
-    A.ob.forEach(function (o) { add((o.top + o.bot) / 2, o.dir === 1 ? 'Bull order block' : 'Bear order block', C.ob); });
-    A.fvg.forEach(function (g) { add((g.top + g.bot) / 2, g.dir === 1 ? 'Fair value gap ↑' : 'Fair value gap ↓', C.fvg); });
+    A.ob.forEach(function (o) { add((o.top + o.bot) / 2, o.dir === 1 ? 'Bull order block' : 'Bear order block', o.dir === 1 ? C.bull : C.bear); });
+    A.fvg.forEach(function (g) { add((g.top + g.bot) / 2, g.dir === 1 ? 'Fair value gap ↑' : 'Fair value gap ↓', g.dir === 1 ? C.bull : C.bear); });
     if (A.sess && A.sess.last) {
       var asd = new Date(A.B[A.sess.last.from].t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       add(A.sess.last.hi, 'Asia high · ' + asd, C.muted); add(A.sess.last.lo, 'Asia low · ' + asd, C.muted);
@@ -2268,15 +2245,27 @@ import './style.css';
   // the journal: setups published while live keep their entry, stop and targets forever; events are only added
   // every field read back from storage is checked (types, known names, finite numbers); a record that does not fit
   // is dropped, so damaged or edited storage can neither break the panel nor put markup into it
-  // kept per account (audit C9): another account signed in on the same browser does not see it, and the demo has
-  // its own storage. A journal saved before this (one per browser) goes to the first account that opens the chart.
-  var SA_JKEY = 'saJournal';
-  function saLoadJournal() {
-    var v = loadObj(SA_JKEY), J = { scalp: {}, intraday: {} };
-    if (SA_JKEY !== 'saJournal' && !Object.keys(v).length) {
-      var old = loadObj('saJournal');
-      if (Object.keys(old).length) { v = old; store(SA_JKEY, old); try { localStorage.removeItem(STORE_KEY + 'saJournal'); } catch (e) {} }
+  // Unscoped legacy journals cannot be attributed safely. Never auto-import them.
+  var SA_JKEY = null;
+  function switchJournal(scope) {
+    const key = scope ? 'saJournal.v2.' + scope : null;
+    if (SA_JKEY === key) return;
+    if (SA.jTimer) {
+      clearTimeout(SA.jTimer);
+      flushJournal();
     }
+    SA_JKEY = key;
+    SA.J = saLoadJournal();
+    SA.out = {}; SA.key = {}; SA.html = ''; SA.sel = null; SA.why = {};
+    SA.pendingShow = null;
+    SA.hl = null; SA.hits = [];
+    $('saBody').replaceChildren();
+    saTick();
+    if (S.tab === 'setups') renderSetups();
+    overlay.refresh();
+  }
+  function saLoadJournal() {
+    var v = SA_JKEY ? loadObj(SA_JKEY) : {}, J = { scalp: {}, intraday: {} };
     var ST = ['PENDING', 'ACTIVE', 'TP1', 'TP2', 'TP3', 'SL', 'BE', 'TIMEOUT', 'EXPIRED', 'INVALIDATED'];
     var EV = ['CREATED', 'FILLED', 'TP_HIT', 'SL_HIT', 'BE', 'EXPIRED', 'INVALIDATED', 'TIMEOUT'];
     var num = function (x) { return typeof x === 'number' && isFinite(x); }, str = function (x) { return typeof x === 'string' && x.length <= 240; };
@@ -2315,13 +2304,16 @@ import './style.css';
   function saSave() { store('sa', SA.set); SA.rev++; }
   function saSaveJournal() {
     clearTimeout(SA.jTimer);
-    SA.jTimer = setTimeout(function () {
-      ['scalp', 'intraday'].forEach(function (id) {   // keep the newest 300 records per mode
-        var J = SA.J[id], ks = Object.keys(J);
-        if (ks.length > 300) ks.sort(function (a, b) { return J[b].t - J[a].t; }).slice(300).forEach(function (k) { delete J[k]; });
-      });
-      store(SA_JKEY, SA.J);
-    }, 1500);
+    SA.jTimer = setTimeout(flushJournal, 1500);
+  }
+  function flushJournal() {
+    SA.jTimer = null;
+    if (!SA_JKEY) return;
+    ['scalp', 'intraday'].forEach(function (id) {   // keep the newest 300 records per mode
+      var J = SA.J[id], ks = Object.keys(J);
+      if (ks.length > 300) ks.sort(function (a, b) { return J[b].t - J[a].t; }).slice(300).forEach(function (k) { delete J[k]; });
+    });
+    store(SA_JKEY, SA.J);
   }
   function saBars(tf) { return closedPrefix(S.bars[tf]); }
   // a cheap fingerprint of a candle series: any accepted correction (a high, a low, an inserted candle) changes it
@@ -2336,9 +2328,11 @@ import './style.css';
   }
 
   function saGate(m) {
-    if (isDemo) return {gate:null, defer:false, note:'Demo analysis uses only the candles shown so far.'};
+    if (isDemo) return {gate:null, defer:false, note:'Demo uses only candles revealed so far and the assumed spread from Settings.'};
     if (!marketState?.quote) return {gate:null, defer:true, note:'Waiting for a Kraken quote'};
     if (!liveNow()) return {gate:'Waiting for fresh Kraken trade-stream quotes', defer:false};
+    if (spreadState(S.tick?.spread,SA.set.maxSpread) === 'waiting')
+      return {gate:null, defer:true, note:'Waiting for fresh Kraken bid and ask'};
     const now = feed.now() / 1000;
     for (const tf of [m.ex,m.liq,m.bias]) {
       const bars = saBars(tf), step = TF[tf].sec;
@@ -2350,14 +2344,14 @@ import './style.css';
   }
   function saCompute(id) {
     var m = saMode(id), B = saBars(m.ex), Lb = saBars(m.liq), Xb = saBars(m.bias), H1 = saBars('1H'), H4 = saBars('4H'), D = saBars('1D');
-    var g = saGate(m), li = B.length - 1, fresh = li >= 0 && Date.now() / 1000 - (B[li].t + m.sec) < 2 * m.sec;
+    var g = saGate(m), li = B.length - 1, fresh = li >= 0 && (feed?.now() ?? Date.now()) / 1000 - (B[li].t + m.sec) < 2 * m.sec;
     // the key changes with any correction to any input candle, not only with a new last candle
-    var key = [saHash(B), saHash(Lb), saHash(Xb), saHash(H1), saHash(H4), saHash(D), SA.rev, fresh, g.gate, g.defer, S.src].join('|');
+    var key = [saHash(B), saHash(Lb), saHash(Xb), saHash(H1), saHash(H4), saHash(D), SA.rev, fresh, g.gate, g.defer, spreadState(S.tick?.spread,SA.set.maxSpread), S.src].join('|');
     if (SA.key[id] === key) return SA.out[id];
     var live = fresh && S.src === 'kraken' ? { i: li, gate: g.gate, defer: g.defer, spread: S.tick ? S.tick.spread : SA.set.spread } : {};
     var out = saRun({ m: m, B: B, L: Lb, X: Xb, H1: H1, H4: H4, D: D, set: SA.set, frozen: isDemo ? {} : SA.J[id], live: live, zc: SA.zc });
     out.gate = g; out.fresh = fresh; out.at = Date.now();
-    if (liveNow()) saJournal(id, out);
+    if (SA_JKEY && liveNow()) saJournal(id, out);
     if (!isDemo) saAlerts(id, out);
     SA.key[id] = key; SA.out[id] = out;
     return out;
@@ -2371,6 +2365,7 @@ import './style.css';
     var J = SA.J[id], changed = false;
     out.setups.forEach(function (s) {
       var r = J[s.id];
+      if (s.status === 'UNKNOWN') return;
       if (!r) { r = J[s.id] = saFreeze(s); if (out.fresh && s.i === out.liveI) r.live = true; changed = true; }
       if (r.done) return;   // a finished trade is final: nothing is added or changed afterwards
       // events are only appended, and only ones after the last recorded event (never an earlier, different path)
@@ -2503,6 +2498,7 @@ import './style.css';
   }
   function saWin(s) { return s.R > 0; }
   function saBadge(s) {
+    if (s.status === 'UNKNOWN') return 'Unknown · missing candles';
     var tp = 0; s.ev.forEach(function (e) { if (e.k === 'TP_HIT') tp = Math.max(tp, e.n); });
     var r = (s.R >= 0 ? '+' : '−') + Math.abs(s.R).toFixed(1) + 'R';
     if (s.status === 'EXPIRED') return 'Expired'; if (s.status === 'INVALIDATED') return 'Invalidated';
@@ -2925,7 +2921,8 @@ import './style.css';
     if (snapshot) snapshots.set(S.tf, snapshot);
     marketState = view;
     const quote = view.quote;
-    const stats = dayStats(S.bars['5m'], feed?.now() ?? Date.now());
+    const clock = feed?.now() ?? Date.now();
+    const stats = dayStats(S.tf === '5m' ? terminalBars(bars) : S.bars['5m'], clock, tradeRange);
     S.tick = quote ? {
       mid:quote.last, ts:quote.executionAt ?? quote.at, bid:book?.bid, ask:book?.ask,
       spread:book ? book.ask - book.bid : undefined, low:stats.low, high:stats.high,
@@ -2967,15 +2964,15 @@ import './style.css';
       snapshot ? 'Kraken candle history is delayed · Latest available candles' : 'Waiting for Kraken BTC/USD candles');
   }
 
-  function dayStats(bars, now) {
-    const day = utcDay(now / 1000) * 86400;
-    const current = (bars || []).filter(bar => bar.t >= day);
-    const complete = current.length && current[0].t === day &&
-      current.at(-1).t >= Math.floor(now / 300000) * 300 - 300 &&
-      current.every((bar, i) => bar.t === day + i * 300);
-    return complete ? {high:Math.max(...current.map(bar => bar.h)), low:Math.min(...current.map(bar => bar.l))} : {};
+  let tradeRange;
+  function recordExecution(quote) {
+    const day = utcDay(quote.executionAt / 1000);
+    if (day !== utcDay(feed.now() / 1000)) return;
+    if (tradeRange?.day !== day) tradeRange = {day,high:quote.last,low:quote.last};
+    tradeRange.high = Math.max(tradeRange.high,quote.last);
+    tradeRange.low = Math.min(tradeRange.low,quote.last);
+    checkLevelAlerts(quote.last);
   }
-
   async function reloadContext(tf) {
     if (isDemo || !marketAccess || document.hidden || tf === S.tf || contextRequests.has(tf)) return;
     const controller = new AbortController();
@@ -2991,7 +2988,7 @@ import './style.css';
       S.dirty = true;
       scheduleSide();
     } catch {
-      if (!controller.signal.aborted && tf !== S.tf) S.stale[tf] = true;
+      if (tf !== S.tf && (!controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError')) S.stale[tf] = true;
     } finally { if (contextRequests.get(tf) === controller) contextRequests.delete(tf); }
   }
 
@@ -3035,7 +3032,16 @@ import './style.css';
     const bars = S.bars[S.tf];
     if (!bars?.length) return;
     const count = Math.round(clamp($('chart').clientWidth / 8.5, 40, 150));
+    chart.panes().forEach(function (p, i) { try { chart.priceScale('right', i).applyOptions({ autoScale: true }); } catch (x) {} });
+    if (vol) { try { vol.priceScale().applyOptions({ autoScale: true }); } catch (x) {} }
     ts.setVisibleLogicalRange({from:bars.length-count, to:bars.length+12});
+  }
+
+  // the Reset view button and R: also the RSI and MACD panes back to their first size
+  function resetView() {
+    var panes = chart.panes();
+    for (var i = 0; i < panes.length; i++) panes[i].setStretchFactor(i ? 0.22 : 1);
+    fitRecent();
   }
 
   function demoSeries(tf) {
@@ -3061,6 +3067,14 @@ import './style.css';
     }
   }
 
+  async function loadDemoContext() {
+    const queue = [S.tf, ...TFK.filter(tf => tf !== S.tf)];
+    async function next() {
+      while (queue.length && !recording) await getDemoWindow(queue.shift());
+    }
+    await Promise.all([next(), next()]);
+  }
+
   function showDemo() {
     const all = demoSeries(S.tf), step = TF[S.tf].sec;
     for (const tf of TFK) {
@@ -3076,6 +3090,9 @@ import './style.css';
     const source = recording ? 'Imported BTC/USD recording' : krakenDemo ? 'Kraken Spot snapshot · closed candles' : 'Synthetic BTC/USD practice data';
     put('srcNote', source + ' · Not live');
     put('feedNote', source + (replay ? ' · Replay reveals candles up to the current step' : ' · Not live'));
+    $('retryContext').hidden = !krakenDemo || !!recording || !demoErrors.size;
+    if (krakenDemo && !recording && demoWindows.size < TFK.length)
+      put('feedNote', source + (demoErrors.size ? ' · Incomplete context. Retry missing frames.' : ' · Loading timeframe context…'));
     $('replayControls').hidden = !replay;
     $('replaySlider').max = all.length;
     $('replaySlider').value = cursor;
@@ -3148,9 +3165,9 @@ import './style.css';
     if (isDemo) {
       S.src = 'snapshot';
       $('demoTools').hidden = false;
-      $('retryFeed').onclick = () => void getDemoWindow(S.tf);
+      $('retryContext').onclick = $('retryFeed').onclick = () => void loadDemoContext();
       showDemo();
-      void getDemoWindow(S.tf);
+      void loadDemoContext();
       $('replayToggle').onclick = () => {
         stopReplay();
         replay = !replay;
@@ -3193,7 +3210,7 @@ import './style.css';
         replay = false;
         needsFit = true;
         showDemo();
-        void getDemoWindow(S.tf);
+        void loadDemoContext();
       };
     } else {
       S.src = 'kraken';
@@ -3201,7 +3218,7 @@ import './style.css';
       feed = createKrakenChartFeed({
         preferRelay:startup.get('feed') === 'relay',
         onView:acceptView,
-        onTrade:quote => checkLevelAlerts(quote.last),
+        onTrade:recordExecution,
         monitorBackground:() => AL.notify && globalThis.Notification?.permission === 'granted',
         onAccess:enabled => {
           marketAccess = enabled;
@@ -3274,7 +3291,7 @@ import './style.css';
   function groupHead(g, sub) { return '<div class="ph' + (sub ? ' sub' : '') + '"><span class="lbl">' + g[1] + '</span><button type="button" data-all="' + g[0] + '">Toggle all</button></div>'; }
   function layerRows(gid) {
     return LAYERS.filter(function (l) { return l.g === gid; }).map(function (l) {
-      return '<button class="opt" type="button" data-id="' + l.id + '" aria-pressed="' + S.on[l.id] + '"><span class="sw" style="--sw: var(' + l.sw + ')"></span>' +
+      return '<button class="opt" type="button" data-id="' + l.id + '" aria-pressed="' + S.on[l.id] + '"><span class="sw' + (l.dir ? ' dir' : '') + '" style="--sw: var(' + l.sw + ')"></span>' +
         '<span class="t">' + l.name + '<small>' + l.desc + '</small></span><span class="switch" aria-hidden="true"></span></button>';
     }).join('');
   }
@@ -3368,7 +3385,7 @@ import './style.css';
     if (e.ctrlKey || e.metaKey || e.altKey || t === 'INPUT' || t === 'TEXTAREA') return;
     var k = e.key.toLowerCase();
     if (k === 'f') { e.preventDefault(); setFull(!isFull()); }
-    else if (k === 'r') fitRecent();
+    else if (k === 'r') resetView();
     else if (k === 'h') setTool(S.tool === 'level' ? null : 'level');
     else if (k === 'm') setTool(S.tool === 'measure' ? null : 'measure');
     else if (/^[1-7]$/.test(e.key)) { var tf = TFK[+e.key - 1]; if (tf && tf !== S.tf) selectTf(tf); }
@@ -3382,18 +3399,30 @@ import './style.css';
   toolsEl.addEventListener('pointerenter', function (e) { if (canHover && e.pointerType === 'mouse') toolsHover = true; });
   toolsEl.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') toolsHover = false; });
   function isFull() { return document.body.classList.contains('full'); }
+  // full view's tools panel wraps to one or more rows; its height places the corner buttons below it
+  function measureTools() { document.documentElement.style.setProperty('--toolsH', Math.round(toolsEl.getBoundingClientRect().height) + 'px'); }
+  if (window.ResizeObserver) new ResizeObserver(function () { if (isFull()) measureTools(); }).observe(toolsEl);
+  // once the buttons have moved, labels make room for them where they now are
+  var btnTimer = null;
+  function buttonsMoved() { clearTimeout(btnTimer); btnTimer = setTimeout(function () { measureLegend(); overlay.refresh(); }, 230); }
+  function setIdle(on) {
+    if (document.body.classList.contains('idle') === on) return;
+    document.body.classList.toggle('idle', on);
+    if (isFull()) buttonsMoved();
+  }
+
   function toast(html, ms) {
     var t = $('toast'); t.innerHTML = html; t.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 3500);
   }
   function wake() {
-    document.body.classList.remove('idle');
+    setIdle(false);
     clearTimeout(idleTimer);
     idleTimer = setTimeout(function () {
       if (!isFull()) return;
       // keep the tools while they are in use: mouse over them, a menu open, or keyboard focus inside
-      if (openKey || toolsHover || toolsEl.querySelector(':focus-visible')) { wake(); return; }
-      document.body.classList.add('idle');
+      if (openKey || toolsHover || btnsHover || toolsEl.querySelector(':focus-visible')) { wake(); return; }
+      setIdle(true);
     }, 2500);
   }
   var COVERED = ['.hdr', '.notices', '.side', '.statusbar'], focusBack = null;
@@ -3404,6 +3433,7 @@ import './style.css';
     // what full view covers leaves the tab order; focus moves to the visible tools and comes back on exit
     if (on) { focusBack = document.activeElement; setInert(true); }
     document.body.classList.toggle('full', on);
+    if (on) measureTools();
     // focus rests on the chart itself, so the tools can still slide away; Tab reaches the tools or the Tools handle
     if (on) { if (!focusBack || focusBack === document.body || COVERED.some(function (sel) { var el = document.querySelector(sel); return el && el.contains(focusBack); })) document.querySelector('.chart-wrap').focus({ preventScroll: true }); }
     else { setInert(false); if (focusBack && document.contains(focusBack) && focusBack.focus) focusBack.focus({ preventScroll: true }); focusBack = null; }
@@ -3425,8 +3455,16 @@ import './style.css';
     if (document.fullscreenElement) inFs = true;
     else if (inFs) { inFs = false; setFull(false); }   // the browser's own Esc ends full view too
   });
+  // a finger or pointer on the corner buttons must not bring the tools out: that moves the buttons down, away
+  // from under it, and the tap then misses them (Reset view did nothing in full view on a phone)
+  var btnsEl = $('chartBtns'), btnsHover = false;
+  function onBtns(e) { return !!(e.target && e.target.closest && e.target.closest('#chartBtns')); }
+  btnsEl.addEventListener('pointerenter', function (e) { if (canHover && e.pointerType === 'mouse') btnsHover = true; });
+  btnsEl.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') btnsHover = false; });
+  // with the tools out, a tap on a button keeps them out for now, so the buttons stay where the finger is
+  btnsEl.addEventListener('pointerdown', function () { if (isFull() && !document.body.classList.contains('idle')) wake(); });
   document.addEventListener('mousemove', function (e) {
-    if (isFull() && (e.clientY < 72 || toolsHover)) wake();
+    if (isFull() && !onBtns(e) && (e.clientY < 72 || toolsHover)) wake();
   });
   $('full').addEventListener('click', function () { setFull(!isFull()); });
 
@@ -3532,7 +3570,7 @@ import './style.css';
   drawLevels();
   $('handle').addEventListener('click', wake);
   toolsEl.addEventListener('focusin', function () { if (isFull()) wake(); });
-  document.addEventListener('touchstart', function (e) { if (isFull() && e.touches[0] && e.touches[0].clientY < 72) wake(); }, { passive: true });
+  document.addEventListener('touchstart', function (e) { if (isFull() && !onBtns(e) && e.touches[0] && e.touches[0].clientY < 72) wake(); }, { passive: true });
   window.addEventListener('resize', closeMenu);
   document.querySelector('.tools').addEventListener('scroll', closeMenu);
   var allHint = false;
@@ -3702,11 +3740,11 @@ import './style.css';
     e.preventDefault();
   });
   drawGauge(0);
-  $('fit').addEventListener('click', fitRecent);
+  $('fit').addEventListener('click', resetView);
 
 
   buildPanes();
   initBtcChart();
-  setupChartTools({chart, read:chartShareDetails, colors:C, notice:toast, framed, cloudflare:krakenDemo, demo:isDemo});
+  setupChartTools({chart, switchJournal, read:chartShareDetails, colors:C, notice:toast, framed, cloudflare:krakenDemo, demo:isDemo});
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { chart.applyOptions({ layout: { fontFamily: MONO } }); overlay.refresh(); });
 })();

@@ -64,3 +64,35 @@ export function swings(B, n, sec) {
 }
 
 export function contiguous(B, i, k, sec) { return !sec || B[i].t - B[i - k].t === k * sec; }
+
+// the swing marks drawn on the chart. A swing high is HH only when it tops every swing high of the last six (the
+// recent top), LH when it is under that top, EH when level with it; a low is LL only under every swing low of the last
+// six, HL above that recent bottom, EL level with it. structure() keeps its own marks (each swing against the one just
+// before it), which the setup analyzer and the alerts read; only what is drawn follows this rule. Chart review 10 Dec
+// 2026: a high under the day's top was marked HH because the swing high before it was lower still.
+export function swingMarks(sw) {
+  var hs = [], ls = [];
+  return sw.map(function (s) {
+    var prev = s.type === 'H' ? hs : ls, lab = '';
+    if (prev.length) {
+      var ex = s.type === 'H' ? Math.max.apply(null, prev) : Math.min.apply(null, prev);
+      lab = s.type === 'H' ? (s.p > ex ? 'HH' : s.p < ex ? 'LH' : 'EH') : (s.p < ex ? 'LL' : s.p > ex ? 'HL' : 'EL');
+    }
+    prev.push(s.p); if (prev.length > 6) prev.shift();
+    return lab;
+  });
+}
+
+export function dayStats(bars, now, range) {
+  const day = utcDay(now / 1000) * 86400;
+  const current = (bars || []).filter(bar => bar.t >= day);
+  const complete = current.length && current[0].t === day &&
+    current.at(-1).t >= Math.floor(now / 300000) * 300 - 300 &&
+    current.every((bar, i) => bar.t === day + i * 300);
+  if (!complete) return {};
+  const trades = range?.day === day / 86400 ? range : null;
+  return {
+    high:Math.max(trades?.high ?? -Infinity,...current.map(bar => bar.h)),
+    low:Math.min(trades?.low ?? Infinity,...current.map(bar => bar.l))
+  };
+}
