@@ -80,7 +80,7 @@ async function connectSocket(request,fetcher,socketFactory){
 const sseHeaders={'content-type':'text/event-stream; charset=utf-8','cache-control':'no-store, no-transform',
   'x-content-type-options':'nosniff','x-accel-buffering':'no'};
 
-export async function relayKrakenTrades(request,{fetcher=fetch,lifetime=115_000,socketFactory}={}){
+export async function relayKrakenTrades(request,{fetcher=fetch,lifetime=115_000,socketFactory,shared=false}={}){
   const useCooldown=fetcher===fetch&&!socketFactory;
   const unavailable=(delay='retry later')=>new Response('event: relay-unavailable\ndata: '+delay+'\n\n',{headers:sseHeaders});
   if(useCooldown&&Date.now()<relayRetryAt)return unavailable(relayRetryAt-Date.now());
@@ -123,7 +123,7 @@ export async function relayKrakenTrades(request,{fetcher=fetch,lifetime=115_000,
       ws.addEventListener('error',cleanup);
       request.signal.addEventListener('abort',cleanup,{once:true});
       if(request.signal.aborted){cleanup();return;}
-      try{if(accept)ws.accept();ws.send(JSON.stringify(relaySubscription));}catch{cleanup();return;}
+      try{if(accept)ws.accept();if(!shared)ws.send(JSON.stringify(relaySubscription));}catch{cleanup();return;}
       push('retry: 3800\n: kraken relay\n\n');
       heartbeat=setInterval(()=>push(': keepalive\n\n'),12_000);
       expiry=setTimeout(cleanup,lifetime);

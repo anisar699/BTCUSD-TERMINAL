@@ -18,6 +18,8 @@
     "database_id": "c5762ff0-d2be-4973-94b2-832b19ea43b7",
     "migrations_dir": "./drizzle"
   }],
+  "durable_objects": {"bindings": [{"name":"BTC_STREAM","class_name":"TradeHub"}]},
+  "migrations": [{"tag":"btc-stream-v1","new_sqlite_classes":["TradeHub"]}],
   "triggers": {"crons": ["*/5 * * * *"]},
   "vars": {
     "BTC_ARCHIVE_KRAKEN": "true",

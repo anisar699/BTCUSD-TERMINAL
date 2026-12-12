@@ -14,7 +14,7 @@ export function readTradeBatch(message,now=Date.now()){
     if(x?.symbol!=='BTC/USD'||!positive(x.price)||!positive(x.qty)||!Number.isSafeInteger(x.trade_id)||x.trade_id<0)return [];
     const time=Date.parse(x.timestamp);
     if(!Number.isFinite(time)||time>now+5_000||time<now-tradeFreshMs)return [];
-    return [{id:x.trade_id,price:x.price,time,at:now}];
+    return [{id:x.trade_id,price:x.price,qty:x.qty,time,at:now}];
   }).sort((a,b)=>a.id-b.id);
 }
 

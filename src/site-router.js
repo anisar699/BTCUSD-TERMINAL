@@ -1,4 +1,4 @@
-import {handleTradeFallback} from './kraken-relay.js';
+import {handleTradeFallback,relayKrakenTrades} from './kraken-relay.js';
 import {commercial,hostedIdentity,marketAllowed,ownerAllowed,publicMarket} from './commercial.js';
 import {handleMarket} from './api.js';
 import {normalizePathname} from './paths.js';
@@ -49,9 +49,24 @@ export function createSiteWorker({asset,auth}){
         const user=auth&&req.method==='GET'&&['/api/plans','/api/payment'].includes(path)?null:await viewer();
         return commercial(req,env,Date.now(),undefined,user,auth?(token,action)=>user?.owner||user?.invite||auth.verify(req,env,token,action):undefined);
       }
-      if(['/api/config','/api/market','/api/levels','/api/market/stream','/api/market/trades'].includes(path)){
+      if(['/api/config','/api/market','/api/levels','/api/market/ws','/api/market/stream','/api/market/trades'].includes(path)){
         const canUsePrivate=env.ENABLE_KRAKEN_PREVIEW==='true'&&env.BTC_COMMERCIAL_DATA_CLEARED==='true'&&!publicMarket(env);
         const allowed=await marketAllowed(req,env,Date.now(),canUsePrivate?await viewer():null);
+        if(path==='/api/config'&&env.BTC_STREAM&&allowed&&req.method==='GET'&&url.searchParams.get('clock')==='1')
+          return Response.json({liveEnabled:true,serverTime:Date.now(),sharedStream:true},{headers:{'cache-control':'no-store'}});
+        if(path==='/api/market/ws'||(env.BTC_STREAM&&path==='/api/market/stream')){
+          if(!allowed)return new Response('Market unavailable',{status:403});
+          if(req.method!=='GET')return new Response(null,{status:405});
+          if(!env.BTC_STREAM)return new Response(null,{status:503});
+          const origin=req.headers.get('origin');
+          if(origin&&origin!==url.origin)return new Response(null,{status:403});
+          if(path==='/api/market/ws'&&req.headers.get('upgrade')?.toLowerCase()!=='websocket')
+            return new Response('WebSocket required',{status:426});
+          const hub=env.BTC_STREAM.getByName('kraken-btc-usd-v1');
+          const open=()=>hub.fetch('https://stream.internal/',{headers:{Upgrade:'websocket'}});
+          if(path==='/api/market/ws')return open();
+          return relayKrakenTrades(req,{fetcher:open,shared:true});
+        }
         if(path==='/api/market/stream'||path==='/api/market/trades')return handleTradeFallback(req,allowed);
         const response=await handleMarket(req,allowed);
         if(auth&&path==='/api/market'&&response.ok&&publicMarket(env))response.headers.set('x-btc-public-market','true');
@@ -71,6 +86,8 @@ export function createSiteWorker({asset,auth}){
       const responseHeaders=new Headers(response.headers);
       for(const [key,value] of Object.entries(headers))responseHeaders.set(key,value);
       if(auth&&path==='/terminal'&&publicMarket(env))responseHeaders.set('x-btc-public-market','true');
+      if(auth&&env.BTC_STREAM&&path==='/terminal'&&url.protocol==='https:')
+        responseHeaders.set('content-security-policy',headers['content-security-policy'].replace("connect-src 'self'", "connect-src 'self' wss://"+url.host));
       responseHeaders.set('cache-control',file.startsWith('/assets/')?'private, max-age=86400, immutable':'private, no-store');
       return new Response(req.method==='HEAD'?null:response.body,{status:response.status,headers:responseHeaders});
     }

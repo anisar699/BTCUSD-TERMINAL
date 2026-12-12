@@ -1,3 +1,4 @@
+export {TradeHub} from './trade-hub.js';
 import {createCloudflareAuth} from './cloudflare-auth.js';
 import {createSiteWorker} from './site-router.js';
 import {archiveMarket} from './market-history.js';

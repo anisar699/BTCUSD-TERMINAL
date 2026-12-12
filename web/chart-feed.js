@@ -19,6 +19,7 @@ export async function getKrakenHistory(frame, controller) {
 export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, monitorBackground}) {
   let enabled, clockSkew = 0, frame, tag = 0, snapshot, error, configRequest;
   let socket, relay, reconnect, retries = 0, request, poll, paint;
+  let sharedStream = false, sharedSocket, relayActivity = 0, nextSocket = 0;
   let endpoint = 0, socketActivity = 0;
   let book, ohlc, tradeState, quote, started = 0, lastRelayAttempt = 0, lastPoll = 0;
 
@@ -51,7 +52,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
   function closeRelay() {
     if (!relay) return;
     const previous = relay;
-    relay = null;
+    relay = sharedSocket = null;
     if (quote?.transport === 'relay') quote = undefined;
     previous.close();
   }
@@ -135,8 +136,35 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     try { ws.close(); } catch {}
   }
 
+  function failShared(ws) {
+    if (relay !== ws) return;
+    closeRelay();
+    nextSocket = now() + 60000;
+    lastRelayAttempt = 0;
+    scheduleUpdate();
+    // A network may block WebSocket upgrades while allowing HTTPS streaming.
+    if (ready()) connectRelay(now());
+  }
+
   function connectRelay(time) {
-    if (relay || !globalThis.EventSource) return;
+    if (relay) return;
+    if (sharedStream && globalThis.WebSocket && time >= nextSocket) {
+      lastRelayAttempt = relayActivity = time;
+      try {
+        const url = new URL('/api/market/ws',location.href);
+        url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(url.href);
+        relay = sharedSocket = ws;
+        ws.onmessage = event => {
+          if (relay !== ws || !ready()) return;
+          relayActivity = now();
+          try { consume(JSON.parse(event.data),'relay'); } catch {}
+        };
+        ws.onerror = ws.onclose = () => failShared(ws);
+        return;
+      } catch { nextSocket = time + 60000; }
+    }
+    if (!globalThis.EventSource) return;
     lastRelayAttempt = time;
     let source;
     try { source = new EventSource('/api/market/stream'); } catch { return; }
@@ -163,7 +191,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     const time = now(), expected = tag;
     started ||= time;
     if (streamingTrades(time)) return;
-    if ((preferRelay || time - started >= 4000) && time - lastRelayAttempt > 15_000) connectRelay(time);
+    if ((preferRelay || time - started >= (sharedStream ? 1800 : 4000)) && time - lastRelayAttempt > 15_000) connectRelay(time);
     if (poll || time - lastPoll < 2000) return;
     lastPoll = time;
     const controller = new AbortController();
@@ -235,6 +263,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     configRequest = requestJsonWithDeadline('/api/config?clock=1', new AbortController(), {timeout:9000}).then(config => {
       if (typeof config?.liveEnabled !== 'boolean') throw Error('Unexpected market configuration');
       if (Number.isFinite(config.serverTime)) clockSkew = config.serverTime - (Date.now() + started) / 2;
+      sharedStream = config.sharedStream === true;
       enabled = config.liveEnabled;
       if (!enabled) snapshot = undefined;
       error = !enabled;
@@ -254,6 +283,8 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
   setInterval(() => {
     if (!ready()) return;
     // Kraken heartbeats count as wire activity, but only trades can make a quote Live.
+    if (sharedSocket && now() - relayActivity > (sharedSocket.readyState === 1 ? 20000 : 6500))
+      failShared(sharedSocket);
     if (socket && Date.now() - socketActivity >= wireTimeout) dropSocket(socket);
     update();
     void fallback();
