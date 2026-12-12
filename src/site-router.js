@@ -86,8 +86,11 @@ export function createSiteWorker({asset,auth}){
       const responseHeaders=new Headers(response.headers);
       for(const [key,value] of Object.entries(headers))responseHeaders.set(key,value);
       if(auth&&path==='/terminal'&&publicMarket(env))responseHeaders.set('x-btc-public-market','true');
-      if(auth&&env.BTC_STREAM&&path==='/terminal'&&url.protocol==='https:')
-        responseHeaders.set('content-security-policy',headers['content-security-policy'].replace("connect-src 'self'", "connect-src 'self' wss://"+url.host));
+      if(file==='/index.html'&&path!=='/demo'){
+        const relay=auth&&env.BTC_STREAM&&path==='/terminal'&&url.protocol==='https:'?' wss://'+url.host:'';
+        const binance=' https://data-api.binance.vision wss://data-stream.binance.vision wss://stream.binance.com';
+        responseHeaders.set('content-security-policy',headers['content-security-policy'].replace("connect-src 'self'", "connect-src 'self'"+relay+binance));
+      }
       responseHeaders.set('cache-control',file.startsWith('/assets/')?'private, max-age=86400, immutable':'private, no-store');
       return new Response(req.method==='HEAD'?null:response.body,{status:response.status,headers:responseHeaders});
     }

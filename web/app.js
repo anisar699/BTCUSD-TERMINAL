@@ -6,7 +6,8 @@ import {riskSize} from '../src/structure.js';
 import {mergeOverlayLabels,nearestOverlayZones,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
 import {closedChartShapes, PAT_NAME, PAT_SHORT, patTri, tlAt} from '../src/chart-patterns.js';
 import {dayStats, swingMarks, barsAt, closedPrefix, completePeriod, contiguous, marketRegime, swings, terminalBars, trueRange, utcDay, utcWeek, wilder} from '../src/chart-data.js';
-import {createKrakenChartFeed, getKrakenHistory} from './chart-feed.js';
+import {getBinanceHistory} from './binance.js';
+import {createChartFeed, getKrakenHistory} from './chart-feed.js';
 import {setupChartTools} from './chart-tools.js';
 import './style.css';
 import './workspace.css';
@@ -75,7 +76,38 @@ import './workspace.css';
     return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
   }
   // saved preferences; the demo build keeps its own (audit C9: a demo never reads or changes the live chart's)
-  var STORE_KEY = location.pathname.replace(/\/$/, '') === '/demo' ? 'btc.aurum.demo.' : 'btc.aurum.market.';
+  const startup = new URLSearchParams(location.search);
+  const isDemo = location.pathname.replace(/\/$/, '') === '/demo';
+  let preferred;
+  try { preferred = localStorage.getItem('btc.exchange'); } catch {}
+  const selected = startup.get('exchange') || preferred;
+  const exchange = isDemo || selected === 'kraken' ? 'kraken' : 'binance';
+  const binance = exchange === 'binance';
+  const pair = binance ? 'BTC/USDT' : 'BTC/USD';
+  const assetCode = pair.replace('/', '');
+  const venue = binance ? 'Binance' : 'Kraken';
+  const money = binance ? 'USDT ' : '$';
+  const STORE_KEY = isDemo ? 'btc.aurum.demo.' : binance ? 'btc.aurum.binance.' : 'btc.aurum.market.';
+  if (!isDemo) {
+    const picker = $('exchange');
+    picker.value = exchange;
+    picker.hidden = false;
+    $('pairName').textContent = pair;
+    $('pairName').classList.add('selectable');
+    $('srcNote').textContent = venue + ' Spot';
+    $('feedNote').textContent = venue + ' ' + pair + ' Spot';
+    document.querySelectorAll('.unit').forEach(node => node.textContent = pair.split('/')[1]);
+    picker.addEventListener('change', () => {
+      const url = new URL(location.href);
+      url.searchParams.set('exchange', picker.value);
+      url.searchParams.set('tf', restFrames[S.tf]);
+      url.searchParams.delete('feed');
+      try { localStorage.setItem('btc.exchange', picker.value); } catch {}
+      // A new document isolates sockets, cached candles and the analysis journal.
+      location.assign(url.href);
+    });
+    window.addEventListener('pageshow', () => { picker.value = exchange; });
+  }
   function store(k, v) { try { localStorage.setItem(STORE_KEY + k, JSON.stringify(v)); } catch (e) {} }
   function load(k, d) { try { var v = localStorage.getItem(STORE_KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   // a stored value that must be a plain object (anything else, null included, gives the default)
@@ -103,7 +135,7 @@ import './workspace.css';
   function usd(v) {
     if (v == null || !isFinite(v)) return '—';
     var a = Math.abs(v);
-    return '$' + (a >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(1) + 'k' : v.toFixed(0));
+    return money + (a >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(1) + 'k' : v.toFixed(0));
   }
   // chart times follow the zone picked in the status bar (the viewer's own by default); formatters are
   // built once per choice because Intl formatting is slow when repeated for every axis label
@@ -760,7 +792,7 @@ import './workspace.css';
         : !(R > 0) ? 'Stop on the wrong side' : R < 0.3 * a ? 'SL too tight (' + (R / a).toFixed(2) + '× ATR)' : R > 2 * a ? 'SL too wide (' + (R / a).toFixed(2) + '× ATR)'
         : st.rr[0] < m.minRR ? 'Low R:R (' + st.rr[0].toFixed(2) + ' < ' + m.minRR + ')'
         : live.i === i && live.gate ? live.gate
-        : live.i === i && spreadState(live.spread,set.maxSpread) === 'above' ? 'Spread $' + live.spread.toFixed(2) + ' above limit'
+        : live.i === i && spreadState(live.spread,set.maxSpread) === 'above' ? 'Spread ' + money + live.spread.toFixed(2) + ' above limit'
         : 'ABC'.indexOf(st.grade) > 'ABC'.indexOf(set.minGrade) ? 'Grade ' + st.grade + ' (below ' + set.minGrade + ')' : null;
       if (why) { st.why = why; st.liveRej = live.i === i && (why === live.gate || /^Spread/.test(why)); out.rejected.push(st); return null; }
       // the rules a setup is published with stay with it (a later settings change does not re-run its trade)
@@ -1225,9 +1257,9 @@ import './workspace.css';
     var ZS = shownZones(), SRZ = ZS.sr, CFZ = ZS.conf, OBZ = ZS.ob, FVZ = ZS.fvg;
     // watermark: instrument and timeframe, barely there
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(C.fg, 0.035);
-    ctx.font = '700 ' + Math.round(clamp(W / 8, 40, 110)) + 'px ' + DISPLAY; ctx.fillText('BTCUSD', W / 2, H / 2 - 8);
+    ctx.font = '700 ' + Math.round(clamp(W / 8, 40, 110)) + 'px ' + DISPLAY; ctx.fillText(assetCode, W / 2, H / 2 - 8);
     ctx.font = '600 ' + Math.round(clamp(W / 32, 13, 24)) + 'px ' + DISPLAY;
-    ctx.fillText(S.tf + '  ·  BTCUSD Terminal', W / 2, H / 2 + clamp(W / 14, 34, 64));
+    ctx.fillText(S.tf + '  ·  ' + assetCode + ' Terminal', W / 2, H / 2 + clamp(W / 14, 34, 64));
     ctx.restore();
     // on a narrow chart the zones and bands are lighter, so the candles stay readable through them
     var thin = W < 520; if (thin) ctx.globalAlpha = 0.6;
@@ -1813,7 +1845,7 @@ import './workspace.css';
     var b = B[i], pc = i ? B[i - 1].c : b.o, ch = b.c - pc, el = $('legend');
     var I = A && A.I;
     var cls = ch >= 0 ? 'pos' : 'neg';
-    var h = '<b>BTC/USD · ' + S.tf + '</b> <span class="k">' + crossTime(b.t) + (b.partial ? ' · partial bar' : '') + '</span><br>' +
+    var h = '<b>' + pair + ' · ' + S.tf + '</b> <span class="k">' + crossTime(b.t) + (b.partial ? ' · partial bar' : '') + '</span><br>' +
       '<span class="k">O</span> ' + fmt(b.o) + ' <span class="k">H</span> ' + fmt(b.h) + ' <span class="k">L</span> ' + fmt(b.l) + ' <span class="k">C</span> <span class="' + cls + '">' + fmt(b.c) + ' (' + (ch >= 0 ? '+' : '') + fmt(ch) + ')</span>';
     if (I) {
       var parts = [];
@@ -1836,18 +1868,18 @@ import './workspace.css';
     const last = closed ? saBars(S.tf).at(-1) : S.bars[S.tf]?.at(-1);
     if (!last) return null;
     const at = (last.t + (last.open ? 0 : TF[S.tf].sec)) * 1000;
-    const source = S.demo ? $('srcNote').textContent : 'Kraken Spot · ' + $('statusText').textContent;
-    if (!closed) return {frame:S.tf, source, at:S.tick?.ts || at, price:S.tick?.mid ?? last.c};
+    const source = S.demo ? $('srcNote').textContent : venue + ' Spot · ' + $('statusText').textContent;
+    if (!closed) return {pair,frame:S.tf, source, at:S.tick?.ts || at, price:S.tick?.mid ?? last.c};
     const regime = S.A?.regime;
-    const summary = 'Closed at $' + fmt(last.c) + (regime ? ' · ' + regime.kind : '') + '.';
+    const summary = 'Closed at ' + money + fmt(last.c) + (regime ? ' · ' + regime.kind : '') + '.';
     const zones = zonesFor(S.tf) || [];
     const support = zones.filter(zone => zone.top < last.c).sort((a,b) => b.top - a.top)[0];
     const resistance = zones.filter(zone => zone.bot > last.c).sort((a,b) => a.bot - b.bot)[0];
-    const band = (label,zone) => label + ' $' + fmt(zone.bot) + '–$' + fmt(zone.top);
+    const band = (label,zone) => label + ' ' + money + fmt(zone.bot) + '–' + money + fmt(zone.top);
     const levels = [support && band('Support',support), resistance && band('Resistance',resistance)].filter(Boolean).join(' · ');
     const stamp = dayTime(at) + ' ' + tzShort(at);
-    const brief = ['BTC/USD · ' + S.tf + ' market brief', 'Candle closed ' + stamp, source, summary, levels].filter(Boolean).join('\n');
-    return {frame:S.tf, source, at, price:last.c, brief, summary, levels, stamp, regime};
+    const brief = [pair + ' · ' + S.tf + ' market brief', 'Candle closed ' + stamp, source, summary, levels].filter(Boolean).join('\n');
+    return {pair,frame:S.tf, source, at, price:last.c, brief, summary, levels, stamp, regime};
   }
 
   function renderBrief() {
@@ -2106,7 +2138,7 @@ import './workspace.css';
       $('rmark').hidden = true;
       pe.classList.remove('tick-up','tick-down');
       drawHeader.v = null;
-      if (document.title !== 'BTC/USD Terminal') document.title = 'BTC/USD Terminal';
+      if (document.title !== pair + ' Terminal') document.title = pair + ' Terminal';
       return;
     }
     var last = t.mid;
@@ -2116,7 +2148,7 @@ import './workspace.css';
       clearTimeout(drawHeader.ft); drawHeader.ft = setTimeout(function () { pe.classList.remove('tick-up', 'tick-down'); }, 700);
     }
     drawHeader.v = last;
-    var title = (S.flash ? '🔔 ' + S.flash + ' · ' : '') + fmt(last) + ' · BTCUSD Terminal';
+    var title = (S.flash ? '🔔 ' + S.flash + ' · ' : '') + fmt(last) + ' · ' + assetCode + ' Terminal';
     if (document.title !== title) document.title = title;
     var ce = put('chg', !Number.isFinite(t.pct) ? '' : (t.pct >= 0 ? '+' : '') + t.pct.toFixed(2) + '% today'), cc = 'chg num ' + (t.pct >= 0 ? 'pos' : 'neg');
     if (ce.className !== cc) ce.className = cc;
@@ -2163,13 +2195,13 @@ import './workspace.css';
     if (document.hidden) {
       S.flash = title; renderHeader();
       if (AL.notify && window.Notification && Notification.permission === 'granted') {
-        try { new Notification('BTCUSD Terminal · ' + title, { body: body, tag: 'btcusd-' + title }); } catch (e) {}
+        try { new Notification(assetCode + ' Terminal · ' + title, { body: body, tag: assetCode + '-' + title }); } catch (e) {}
       }
     }
     renderAlerts();
   }
   function armLevel(p, name) {
-    if (isDemo) { toast('Level alerts use fresh Kraken market trades.'); return; }
+    if (isDemo) { toast('Level alerts use fresh market trades.'); return; }
     var i = alertAt(p), cur = S.tick ? S.tick.mid : S.A ? S.A.price : null;
     if (i >= 0) { AL.levels.splice(i, 1); announce('Alert at ' + fmt(p) + ' cancelled'); }
     else if (cur == null || !isFinite(cur) || cur === p) return;
@@ -2186,12 +2218,12 @@ import './workspace.css';
     AL.levels = AL.levels.filter(function (x, i) { return hit.indexOf(i) < 0; });
     saveAlerts();
     var late = '';
-    fired.forEach(function (x) { fireAlert(x.name + ' reached', 'BTC/USD ' + fmt(mid) + (x.dir === 1 ? ' rose to ' : ' fell to ') + fmt(x.p) + late); });
+    fired.forEach(function (x) { fireAlert(x.name + ' reached', pair + ' ' + fmt(mid) + (x.dir === 1 ? ' rose to ' : ' fell to ') + fmt(x.p) + late); });
     ladderHtml = ''; scheduleSide();
   }
-  // Structure and sweep alerts read only finalized Kraken OHLC candles.
+  // Structure and sweep alerts read only finalized exchange OHLC candles.
   function checkEventAlerts() {
-    var A = S.A; if (!A || S.src !== 'kraken') return;
+    var A = S.A; if (!A || S.src !== exchange) return;
     var B = A.B, nC = saBars(S.tf).length, newest = -1, i;
     var fin = function (k) { return k >= 0 && k < nC && B[k].open === false; };
     for (i = nC - 1; i >= 0; i--) if (fin(i)) { newest = i; break; }
@@ -2220,7 +2252,7 @@ import './workspace.css';
 
 
   function saValTag() {
-    return '<span class="sa-tag" title="No published BTC/USD holdout evidence for this setup">Unvalidated</span>';
+    return '<span class="sa-tag" title="No published ' + pair + ' holdout evidence for this setup">Unvalidated</span>';
   }
 
   /* ================= setup analyzer: on the page ================= */
@@ -2330,10 +2362,10 @@ import './workspace.css';
 
   function saGate(m) {
     if (isDemo) return {gate:null, defer:false, note:'Demo uses only candles revealed so far and the assumed spread from Settings.'};
-    if (!marketState?.quote) return {gate:null, defer:true, note:'Waiting for a Kraken quote'};
-    if (!liveNow()) return {gate:'Waiting for fresh Kraken trade-stream quotes', defer:false};
+    if (!marketState?.quote) return {gate:null, defer:true, note:'Waiting for a ' + venue + ' quote'};
+    if (!liveNow()) return {gate:'Waiting for fresh ' + venue + ' trade-stream quotes', defer:false};
     if (spreadState(S.tick?.spread,SA.set.maxSpread) === 'waiting')
-      return {gate:null, defer:true, note:'Waiting for fresh Kraken bid and ask'};
+      return {gate:null, defer:true, note:'Waiting for fresh ' + venue + ' bid and ask'};
     const now = feed.now() / 1000;
     for (const tf of [m.ex,m.liq,m.bias]) {
       const bars = saBars(tf), step = TF[tf].sec;
@@ -2349,7 +2381,7 @@ import './workspace.css';
     // the key changes with any correction to any input candle, not only with a new last candle
     var key = [saHash(B), saHash(Lb), saHash(Xb), saHash(H1), saHash(H4), saHash(D), SA.rev, fresh, g.gate, g.defer, spreadState(S.tick?.spread,SA.set.maxSpread), S.src].join('|');
     if (SA.key[id] === key) return SA.out[id];
-    var live = fresh && S.src === 'kraken' ? { i: li, gate: g.gate, defer: g.defer, spread: S.tick ? S.tick.spread : SA.set.spread } : {};
+    var live = fresh && S.src === exchange ? { i: li, gate: g.gate, defer: g.defer, spread: S.tick ? S.tick.spread : SA.set.spread } : {};
     var out = saRun({ m: m, B: B, L: Lb, X: Xb, H1: H1, H4: H4, D: D, set: SA.set, frozen: isDemo ? {} : SA.J[id], live: live, zc: SA.zc });
     out.gate = g; out.fresh = fresh; out.at = Date.now();
     if (SA_JKEY && liveNow()) saJournal(id, out);
@@ -2384,7 +2416,7 @@ import './workspace.css';
   function saTitle(s) { return s.tf + ' ' + saDir(s.d) + ' · ' + SA_TYPES[s.type] + ' (' + s.grade + ')'; }
   // a setup event alerts once: never one from before this page opened, never one already announced
   function saAlerts(id, out) {
-    var wm = Math.max(SA.wm[id] || 0, SA.boot), top = wm, on = SA.set.alerts[id] && S.src === 'kraken' && liveNow();
+    var wm = Math.max(SA.wm[id] || 0, SA.boot), top = wm, on = SA.set.alerts[id] && S.src === exchange && liveNow();
     out.setups.forEach(function (s) {
       s.ev.forEach(function (e) {
         if (!(e.t > wm)) return;
@@ -2555,9 +2587,9 @@ import './workspace.css';
     s.tps.forEach(function (p, k) {
       if (!(sp[k] > 0)) return;
       var usd = lots * (sp[k] / tot) * SA.set.contract * Math.abs(p - s.entry); sum += usd;
-      parts.push('TP' + (k + 1) + ' (' + Math.round(sp[k] / tot * 100) + '%) +$' + fmt(usd));
+      parts.push('TP' + (k + 1) + ' (' + Math.round(sp[k] / tot * 100) + '%) +' + money + fmt(usd));
     });
-    return parts.join(' · ') + ' · all targets +$' + fmt(sum);
+    return parts.join(' · ') + ' · all targets +' + money + fmt(sum);
   }
   // why the analyzer published a setup, in plain words: what price did, what would prove it wrong, what each target
   // is, and what the grade means (a checklist, not a chance of winning). Old journal records lack some fields.
@@ -2608,11 +2640,11 @@ import './workspace.css';
       (s.replay ? '<span class="sa-tag" title="Found by replaying the loaded candles, not published on a live candle on this device. Its result is worked out from closed candles.">Replay</span>' : '') + '</header>';
     h += '<div class="via">' + esc(s.via || '') + (s.amb ? ' · stop and target in one candle: counted as the stop (ambiguous)' : '') + '</div>';
     h += '<div class="sa-lv"><span>Entry' + (s.limit ? ' (limit)' : '') + '</span><span class="e">' + saPx(s.entry) + '</span><span></span>' +
-      '<span>Stop</span><span class="sl">' + saPx(s.sl) + '</span><span>−1R · $' + fmt(R, 2) + '</span>';
+      '<span>Stop</span><span class="sl">' + saPx(s.sl) + '</span><span>−1R · ' + money + fmt(R, 2) + '</span>';
     s.tps.forEach(function (p, k) { h += '<span>TP' + (k + 1) + '</span><span class="tp' + (hit[k + 1] ? ' hit' : '') + '" title="' + esc(s.tpn[k] || '') + '">' + saPx(p) + '</span><span>+' + s.rr[k].toFixed(2) + 'R</span>'; });
     h += '</div>';
-    h += z.below ? '<div class="sa-size warn">SL too wide for this risk: the minimum lot (' + SA.set.minLot + ') exceeds your $' + fmt(z.riskUsd) + ' risk.</div>'
-      : '<div class="sa-size">' + saLots(z.lots) + ' lot · risk $' + fmt(z.atRisk) + ' · ' + saTranches(s, z.lots) + '</div>';
+    h += z.below ? '<div class="sa-size warn">SL too wide for this risk: the minimum lot (' + SA.set.minLot + ') exceeds your ' + money + fmt(z.riskUsd) + ' risk.</div>'
+      : '<div class="sa-size">' + saLots(z.lots) + ' lot · risk ' + money + fmt(z.atRisk) + ' · ' + saTranches(s, z.lots) + '</div>';
     h += saLife(s) + saWhy(s);
     var tm = 'Signal ' + dayTime(s.t * 1000) + ' (<span data-ago="' + s.t + '"></span>)';
     if (!s.done && s.status === 'PENDING') tm += ' · expires in <span data-until="' + (s.t + m.pend * m.sec) + '"></span>';
@@ -2647,7 +2679,7 @@ import './workspace.css';
       if (SA.sel) { var sel = saFind(SA.sel); if (sel && act.indexOf(sel) < 0 && sel.mode === SA.mode && !sel.rej) act.unshift(sel); }
       h = act.map(saCard).join('');
       if (!anyType) h = '<div class="sa-first">' + (acked ? '' : '<b>Before you use setups:</b> they are rule-based observations from past prices, not financial advice and not a guarantee. ' +
-        'Prices are from Kraken BTC/USD. Execution prices and spread can differ. ') + '<b>Setup types are off.</b> Each type is opt-in. The liquidity map works without them.<br>' +
+        'Prices are from ' + venue + ' ' + pair + '. Execution prices and spread can differ. ') + '<b>Setup types are off.</b> Each type is opt-in. The liquidity map works without them.<br>' +
         '<button type="button" class="ghost" data-act="types-on">Turn on A, B and C (unvalidated)</button></div>' + h;
       else if (!act.length) {
         var lr = out.rejected[out.rejected.length - 1], ls = out.setups[out.setups.length - 1];
@@ -2760,7 +2792,7 @@ import './workspace.css';
   }
   function saCopy(id) {
     var s = saFind(id); if (!s) return;
-    var txt = 'BTCUSD ' + (s.d > 0 ? 'BUY' : 'SELL') + (s.limit ? ' LIMIT' : '') + ' @ ' + (s.entry + SA.set.offset).toFixed(2) + ' SL ' + (s.sl + SA.set.offset).toFixed(2) +
+    var txt = assetCode + ' ' + (s.d > 0 ? 'BUY' : 'SELL') + (s.limit ? ' LIMIT' : '') + ' @ ' + (s.entry + SA.set.offset).toFixed(2) + ' SL ' + (s.sl + SA.set.offset).toFixed(2) +
       s.tps.map(function (p, k) { return ' TP' + (k + 1) + ' ' + (p + SA.set.offset).toFixed(2); }).join('');
     var ok = function () { toast('Copied: ' + esc(txt)); }, no = function () { toast('Copy blocked by the browser. Levels: ' + esc(txt), 8000); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, no); else no(); } catch (e) { no(); }
@@ -2847,12 +2879,12 @@ import './workspace.css';
       '<span class="k">ATR</span> ' + fmt(S.A.atr) + (S.tick ? ' <span class="k">Spread</span> ' + fmt(S.tick.spread) : '');
     h.hidden = false;
   }
-  // Every Kraken candle starts on its UTC interval boundary.
+  // Every exchange candle starts on its UTC interval boundary.
   function barEnd(b) { return b.t + TF[S.tf].sec; }
   // time left in the forming candle, tucked under the price label on the axis; hidden when unknown
   function updateCountdown() {
     var el = $('cd'), B = S.bars[S.tf];
-    if (S.src !== 'kraken' || !S.tick || !B?.at(-1)?.open) { el.hidden = true; return; }
+    if (S.src !== exchange || !S.tick || !B?.at(-1)?.open) { el.hidden = true; return; }
     var last = B[B.length - 1], span = S.tf === '1D' ? 86400 : TF[S.tf].sec, left = Math.floor(barEnd(last) - (feed?.now() ?? Date.now()) / 1000), y = Y(last.c);
     if (left <= 0 || left > span || y == null) { el.hidden = true; return; }
     var hh = Math.floor(left / 3600), mm = Math.floor(left % 3600 / 60);
@@ -2875,8 +2907,6 @@ import './workspace.css';
   }
   setInterval(function () { if (S.dirty) { S.dirty = false; recompute(false); } }, 1000);
 
-  const startup = new URLSearchParams(location.search);
-  const isDemo = location.pathname.replace(/\/$/, '') === '/demo';
   const krakenDemo = document.documentElement.dataset.demoSource === 'kraken';
   const demoAnchor = Math.floor(Date.now()/1000);
   const demoWindows = new Map(), demoRequests = new Set(), demoErrors = new Set();
@@ -2924,10 +2954,12 @@ import './workspace.css';
     const quote = view.quote;
     const clock = feed?.now() ?? Date.now();
     const stats = dayStats(S.tf === '5m' ? terminalBars(bars) : S.bars['5m'], clock, tradeRange);
+    const daily = snapshots.get('1D')?.bars.at(-1);
+    const dayOpen = binance && daily?.time === utcDay(clock / 1000) * 86400 ? daily.open : snapshot?.dayOpen;
     S.tick = quote ? {
       mid:quote.last, ts:quote.executionAt ?? quote.at, bid:book?.bid, ask:book?.ask,
       spread:book ? book.ask - book.bid : undefined, low:stats.low, high:stats.high,
-      pct:snapshot?.dayOpen ? (quote.last / snapshot.dayOpen - 1) * 100 : NaN
+      pct:dayOpen ? (quote.last / dayOpen - 1) * 100 : NaN
     } : null;
     S.stale[S.tf] = !view.historyFresh;
     if (candlesChanged) {
@@ -2951,18 +2983,18 @@ import './workspace.css';
     } else if (!marketAccess && $('marketAccess').dataset.checked === 'yes') {
       chartMessage('Market access is unavailable for this session.', true);
     } else if (navigator.onLine === false) {
-      chartMessage('You are offline. No saved Kraken candles are available for this timeframe.', true);
+      chartMessage('You are offline. No saved ' + venue + ' candles are available for this timeframe.', true);
     } else if (error) {
-      chartMessage('Could not load Kraken BTC/USD candles. Retry or wait for the next connection attempt.', true);
+      chartMessage('Could not load ' + venue + ' ' + pair + ' candles. Retry or select another exchange above.', true);
     }
     drawHeader();
     drawQuoteLine(quote, view.state);
     tickStatus();
     const transport = {direct:'trade stream', relay:'trade relay', poll:'trade poll'}[quote?.transport] || 'REST snapshot';
-    put('srcNote', snapshot?.offlineSaved && !quote?.fresh ? 'Kraken Spot · saved snapshot' : quote ? 'Kraken Spot · ' + transport : 'Kraken Spot');
+    put('srcNote', snapshot?.offlineSaved && !quote?.fresh ? 'Kraken Spot · saved snapshot' : quote ? venue + ' Spot · ' + transport : venue + ' Spot');
     put('feedNote', snapshot?.offlineSaved ? 'Saved Kraken candle history · ' + dayTime(snapshot.checkedAt) + ' ' + tzShort(snapshot.checkedAt) :
-      view.historyFresh ? 'Kraken BTC/USD Spot · BTC volume · Confirmed candles use Kraken OHLC' :
-      snapshot ? 'Kraken candle history is delayed · Latest available candles' : 'Waiting for Kraken BTC/USD candles');
+      view.historyFresh ? venue + ' ' + pair + ' Spot · BTC volume · Confirmed candles use ' + venue + ' OHLC' :
+      snapshot ? venue + ' candle history is delayed · Latest available candles' : 'Waiting for ' + venue + ' ' + pair + ' candles');
   }
 
   let tradeRange;
@@ -2979,7 +3011,7 @@ import './workspace.css';
     const controller = new AbortController();
     contextRequests.set(tf, controller);
     try {
-      const snapshot = await getKrakenHistory(restFrames[tf], controller);
+      const snapshot = await (binance ? getBinanceHistory : getKrakenHistory)(restFrames[tf], controller, feed.now);
       if (controller.signal.aborted || tf === S.tf) return;
       S.stale[tf] = snapshot.offlineSaved === true;
       if (snapshot.offlineSaved && snapshots.has(tf)) return;
@@ -3019,7 +3051,7 @@ import './workspace.css';
     if (isDemo) { stopReplay(); showDemo(); void getDemoWindow(tf); return; }
     S.tick = null;
     recompute(true);
-    chartMessage('Loading ' + tf + ' Kraken candles…');
+    chartMessage('Loading ' + tf + ' ' + venue + ' candles…');
     const cached = snapshots.get(tf);
     if (cached) { showChart(); fitRecent(); needsFit = false; }
     feed.select(restFrames[tf], cached);
@@ -3143,7 +3175,7 @@ import './workspace.css';
   }
 
   function migrateDrawingLevels() {
-    if (load('levels', null) !== null) return;
+    if (isDemo || binance || load('levels', null) !== null) return;
     let earlier;
     try { earlier = JSON.parse(localStorage.getItem('btc.sites.marks.v1')); } catch {}
     if (!Array.isArray(earlier)) return;
@@ -3214,9 +3246,9 @@ import './workspace.css';
         void loadDemoContext();
       };
     } else {
-      S.src = 'kraken';
+      S.src = exchange;
       candle.applyOptions({lastValueVisible:false, priceLineVisible:false});
-      feed = createKrakenChartFeed({
+      feed = createChartFeed({exchange,
         preferRelay:startup.get('feed') === 'relay',
         onView:acceptView,
         onTrade:recordExecution,
@@ -3510,7 +3542,7 @@ import './workspace.css';
     const form = event.currentTarget.elements;
     const result = riskSize({entry:form.entry.valueAsNumber, stop:form.stop.valueAsNumber,
       equity:form.balance.valueAsNumber, riskPct:form.riskPercent.valueAsNumber});
-    put('positionResult', result ? result.size.toFixed(8) + ' BTC · $' + fmt(result.risk) + ' risk · $' + fmt(result.perBtc) + ' risk per BTC' : 'Use valid values with different entry and stop prices.');
+    put('positionResult', result ? result.size.toFixed(8) + ' BTC · ' + money + fmt(result.risk) + ' risk · ' + money + fmt(result.perBtc) + ' risk per BTC' : 'Use valid values with different entry and stop prices.');
   };
   function setTool(t) {
     S.tool = t;

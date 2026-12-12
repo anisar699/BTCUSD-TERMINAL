@@ -162,3 +162,9 @@ body.full .chart-wrap,body.full .tools { border-radius:0 }
   .term:has(#demoTools:not([hidden])) .quote { justify-content:space-between }
   .row2 .view-btn { max-width:104px }
 }
+
+/* The full instrument name remains visible in the native exchange menu. */
+.inst .sym { position:relative; width:max-content }
+#pairName.selectable::after { content:""; display:inline-block; width:7px; height:7px; margin:0 5px 5px 10px; border:solid var(--gold); border-width:0 2px 2px 0; transform:rotate(45deg) }
+#exchange { position:absolute; inset:-7px 0; width:100%; height:calc(100% + 14px); opacity:0; cursor:pointer; font-size:16px }
+.inst .sym:focus-within { outline:2px solid var(--gold); outline-offset:3px }

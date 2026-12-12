@@ -30,19 +30,19 @@ function chartPicture(shot,info,colors,brief){
   ctx.fillStyle=colors.frame;
   ctx.fillRect(0,0,width,canvas.height);
   ctx.drawImage(shot,0,head,width,height);
-  const title=brief?'BTC/USD Market brief':'BTC/USD · '+info.frame;
+  const title=info.pair+(brief?' Market brief':' · '+info.frame);
   ctx.fillStyle=colors.fg;
   ctx.font='700 '+(width<500?22:30)+'px Inter, sans-serif';
   ctx.fillText(title,pad,brief?56:32,width-pad*2);
   ctx.fillStyle=colors.gold;
   ctx.font='600 '+(width<500?17:20)+'px monospace';
-  ctx.fillText(price(info.price)+' USD',pad,brief?92:59,width-pad*2);
+  ctx.fillText(price(info.price)+ ' '+info.pair.split('/')[1],pad,brief?92:59,width-pad*2);
   ctx.fillStyle=colors.sub;
   ctx.font='12px monospace';
   ctx.fillText((brief?'Closed candle · ':localDate(info.at)+' · ')+info.source,pad,brief?120:79,width-pad*2);
   if(brief){
     ctx.font='22px system-ui';
-    const lines=brief.split('\n').filter(line=>line&&!line.startsWith('BTC/USD')&&line!==info.source);
+    const lines=brief.split('\n').filter(line=>line&&!line.startsWith(info.pair)&&line!==info.source);
     lines.forEach((line,i)=>ctx.fillText(line,pad,head+height+40+i*30,width-pad*2));
   }
   ctx.font='12px monospace';
@@ -54,7 +54,7 @@ function startGuide(){
   const button=byId('guideBtn'), dialog=byId('chartGuide');
   const steps=[
     ['viewBtn','Smart view','Use Smart for layers that follow the selected timeframe. Save your own layers under My view.'],
-    ['tfs','Seven timeframes','Choose 1m through 1D. Kraken OHLC confirms a completed candle.'],
+    ['tfs','Seven timeframes','Choose 1m through 1D. Exchange OHLC confirms a completed candle.'],
     ['chart','Read drawings and overlays','Click or tap a line or label to see what it measures. Use Draw to add a price level.'],
     ['tab-overview','Chart panels','Overview shows regime and indicators. Levels, Liquidity and Setups show the chart’s underlying measurements.']
   ];
@@ -169,10 +169,10 @@ export function setupChartTools({chart,switchJournal,read,colors,notice,framed,c
     try{
       const shot=chart.takeScreenshot(true,false);
       const blob=makePng(chartPicture(shot,info,colors,brief));
-      const filename='btcusd-'+(brief?'brief-':'')+info.frame+'-'+new Date(info.at).toISOString().slice(0,10)+'.png';
+      const filename=info.pair.replace('/','').toLowerCase()+'-'+(brief?'brief-':'')+info.frame+'-'+new Date(info.at).toISOString().slice(0,10)+'.png';
       const file=new File([blob],filename,{type:'image/png'});
       if(navigator.canShare?.({files:[file]})&&!matchMedia('(hover: hover)').matches){
-        navigator.share({files:[file],title:'BTC/USD · '+info.frame}).catch(error=>{
+        navigator.share({files:[file],title:info.pair+' · '+info.frame}).catch(error=>{
           if(error.name!=='AbortError')savePng(blob,filename);
         });
       }else savePng(blob,filename);
@@ -187,7 +187,7 @@ export function setupChartTools({chart,switchJournal,read,colors,notice,framed,c
   let daily;
   byId('chartDaily').onclick=()=>{
     daily=read(true);
-    if(!daily){notice('Wait for a closed Kraken candle before opening the brief.');return;}
+    if(!daily){notice('Wait for a closed candle before opening the brief.');return;}
     byId('dailyBriefText').value=daily.brief;
     dialog.showModal();
   };

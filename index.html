@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0e0e18">
-  <meta name="description" content="Kraken BTC/USD spot chart with market structure, multi-timeframe indicators and replay.">
+  <meta name="description" content="Binance BTC/USDT and Kraken BTC/USD spot chart with market structure, multi-timeframe indicators and replay.">
   <link rel="icon" href="/btc.svg" type="image/svg+xml">
   <title>BTC/USD Terminal</title>
 </head>
@@ -25,7 +25,13 @@
     <div class="inst">
       <div class="au" aria-hidden="true">₿</div>
       <div>
-        <div class="sym">BTC/USD</div>
+        <div class="sym">
+          <span id="pairName">BTC/USD</span>
+          <select id="exchange" aria-label="Spot exchange and trading pair" hidden>
+            <option value="binance">Binance · BTC/USDT</option>
+            <option value="kraken">Kraken · BTC/USD</option>
+          </select>
+        </div>
         <div class="nm"><span id="srcNote">Kraken Spot</span></div>
       </div>
     </div>
@@ -78,7 +84,7 @@
   </div>
 
   <main class="work">
-    <section class="chart-wrap" aria-label="BTC/USD chart. Arrow keys pan, plus and minus zoom, Shift with an arrow steps through candles, Escape clears." tabindex="0">
+    <section class="chart-wrap" aria-label="Bitcoin spot chart. Arrow keys pan, plus and minus zoom, Shift with an arrow steps through candles, Escape clears." tabindex="0">
       <div id="chart"></div>
       <div class="chart-btns" id="chartBtns">
         <button class="ghost icon" id="shareBtn" type="button" title="Share a picture of the chart" aria-label="Share a picture of the chart"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1.6v7.6M4.2 4.2L7 1.4l2.8 2.8"/><path d="M4.6 6.4H3.2a.9.9 0 0 0-.9.9v4.4c0 .5.4.9.9.9h7.6c.5 0 .9-.4.9-.9V7.3a.9.9 0 0 0-.9-.9H9.4"/></svg></button>
@@ -87,7 +93,7 @@
       </div>
       <div class="legend"><div id="legend"></div><div class="hud" id="hud" hidden></div></div>
       <div class="cd" id="cd" hidden></div>
-      <div class="loading" id="loading"><div class="bar"></div><span id="loadingText">Connecting to Kraken…</span><button class="ghost" id="retryFeed" type="button" hidden>Try again</button></div>
+      <div class="loading" id="loading"><div class="bar"></div><span id="loadingText">Connecting…</span><button class="ghost" id="retryFeed" type="button" hidden>Try again</button></div>
     </section>
 
     <aside class="side" aria-label="Analysis">
@@ -138,12 +144,12 @@
           <section class="sec">
             <h2><span class="lbl">Key levels</span><span class="hint">distance from price</span></h2>
             <div class="ladder" id="ladder"></div>
-            <p class="caption">Support and resistance cluster the swing highs and lows of each timeframe (the chart's own, and the nearest one each side of every other timeframe); ×n counts separate tests from the side the zone now faces. Confluence is where 15m, 1H and 4H zones overlap. Pivots are TradingView "Traditional" (R3 = H + 2(P − L)), daily up to 15m, weekly up to 4H, monthly on 1D, from the last completed period. "Untaken" means no later candle reached the level. The Asia range is 00:00–06:00 UTC. Distances are in dollars and in multiples of the chart's ATR 14.</p>
+            <p class="caption">Support and resistance cluster the swing highs and lows of each timeframe (the chart's own, and the nearest one each side of every other timeframe); ×n counts separate tests from the side the zone now faces. Confluence is where 15m, 1H and 4H zones overlap. Pivots are TradingView "Traditional" (R3 = H + 2(P − L)), daily up to 15m, weekly up to 4H, monthly on 1D, from the last completed period. "Untaken" means no later candle reached the level. The Asia range is 00:00–06:00 UTC. Distances are in quote currency and in multiples of the chart's ATR 14.</p>
           </section>
           <section class="sec">
             <details class="sa-more"><summary>Custom levels</summary>
               <form class="sa-set" id="customLevel">
-                <label>Price (USD)<input name="price" type="number" min="0.01" step="0.01" required></label>
+                <label>Price (<span class="unit">USD</span>)<input name="price" type="number" min="0.01" step="0.01" required></label>
                 <label>Label<input name="label" type="text" maxlength="24"></label>
                 <label class="ck full" id="levelWatch"><input name="watch" type="checkbox"> Watch in replay</label>
                 <button type="submit" class="ghost">Add level</button>
@@ -154,7 +160,7 @@
           <section class="sec" aria-labelledby="srTitle">
             <h2><span class="lbl" id="srTitle">S/R by timeframe</span><span class="hint">nearest 2 each side</span></h2>
             <div class="tbl-wrap"><table class="srtf" id="srTf"><thead><tr><th>TF</th><th class="r">Support</th><th class="r">Resistance</th></tr></thead><tbody></tbody></table></div>
-            <p class="caption">Each timeframe's own zones from its closed candles: swing highs and lows within half an ATR clustered, kept while price respects them; ×n counts separate tests. The small figure is the distance from price in dollars. Tap a level to be alerted when price reaches it.</p>
+            <p class="caption">Each timeframe's own zones from its closed candles: swing highs and lows within half an ATR clustered, kept while price respects them; ×n counts separate tests. The small figure is the distance from price in the selected quote currency. Tap a level to be alerted when price reaches it.</p>
           </section>
           <section class="sec alerts" aria-labelledby="alertsTitle">
             <h2><span class="lbl" id="alertsTitle">Alerts</span><span class="hint">while this page is open</span></h2>
@@ -173,7 +179,7 @@
           <section class="sec">
             <h2><span class="lbl">Hypothetical leverage levels</span><span class="hint">scenario, not data</span></h2>
             <div class="pockets" id="pockets"></div>
-            <p class="caption">A what-if, not observed positions: it assumes positions opened at the typical price of high-volume and swing bars with 10x / 25x / 50x / 100x leverage (weights 16 / 26 / 30 / 28%) and a 0.5% maintenance margin, and drops a level once price trades through it. The Kraken spot feed provides trades and candles. Turn on "Hypothetical leverage levels" to draw it.</p>
+            <p class="caption">A what-if, not observed positions: it assumes positions opened at the typical price of high-volume and swing bars with 10x / 25x / 50x / 100x leverage (weights 16 / 26 / 30 / 28%) and a 0.5% maintenance margin, and drops a level once price trades through it. The spot feed provides trades and candles. Turn on "Hypothetical leverage levels" to draw it.</p>
           </section>
           <section class="sec">
             <h2><span class="lbl">Potential liquidity</span><span class="hint">untaken highs and lows</span></h2>
@@ -188,7 +194,7 @@
           <section class="sec" aria-labelledby="saTitle">
             <div class="sa-head"><span class="lbl" id="saTitle">Setup analyzer</span>
               <span class="seg sm" id="saMode" role="group" aria-label="Analyzer mode"><button type="button" data-m="scalp" aria-pressed="false">Scalp</button><button type="button" data-m="intraday" aria-pressed="false">Intraday</button></span></div>
-            <div class="sa-first" id="saFirst" hidden><b>Before you use setups:</b> setups are rule-based observations from past prices. They are not financial advice and not a guarantee. Check the Stats view before trusting any setup type. Prices are Kraken BTC/USD spot prices. Execution prices and spread can differ.<br><button type="button" class="ghost" id="saAck">I understand</button></div>
+            <div class="sa-first" id="saFirst" hidden><b>Before you use setups:</b> setups are rule-based observations from past prices. They are not financial advice and not a guarantee. Check the Stats view before trusting any setup type. Prices follow the selected chart. Execution prices and spread can differ.<br><button type="button" class="ghost" id="saAck">I understand</button></div>
             <div class="sa-state" id="saState" role="status"></div>
             <div class="seg sm sa-views" id="saViews" role="group" aria-label="Setup views"><button type="button" data-v="active" aria-pressed="false">Active</button><button type="button" data-v="liq" aria-pressed="false">Liquidity</button><button type="button" data-v="hist" aria-pressed="false">History</button><button type="button" data-v="stats" aria-pressed="false">Stats</button></div>
             <div id="saBody"></div>
@@ -197,10 +203,10 @@
           <section class="sec">
             <details class="sa-more"><summary>Position size calculator</summary>
               <form class="sa-set" id="positionSize">
-                <label>Balance (USD)<input name="balance" type="number" min="0.01" step="0.01" required></label>
+                <label>Balance (<span class="unit">USD</span>)<input name="balance" type="number" min="0.01" step="0.01" required></label>
                 <label>Risk (%)<input name="riskPercent" type="number" min="0.01" max="100" step="0.01" required></label>
-                <label>Entry (USD)<input name="entry" type="number" min="0.01" step="0.01" required></label>
-                <label>Stop (USD)<input name="stop" type="number" min="0.01" step="0.01" required></label>
+                <label>Entry (<span class="unit">USD</span>)<input name="entry" type="number" min="0.01" step="0.01" required></label>
+                <label>Stop (<span class="unit">USD</span>)<input name="stop" type="number" min="0.01" step="0.01" required></label>
                 <button type="submit" class="ghost">Calculate</button>
                 <output class="full" id="positionResult" role="status"></output>
               </form>
@@ -209,14 +215,14 @@
           <section class="sec">
             <details class="sa-more" id="saMore"><summary>Risk, size and rules</summary>
               <form class="sa-set" id="saSet" autocomplete="off">
-                <label>Balance (USD)<input type="number" name="balance" min="10" step="10"></label>
+                <label>Balance (<span class="unit">USD</span>)<input type="number" name="balance" min="10" step="10"></label>
                 <label>Risk per trade (%)<input type="number" name="risk" min="0.05" max="5" step="0.05"></label>
                 <label>Contract (BTC per lot)<input type="number" name="contract" min="1" step="1"></label>
                 <label>Lot step<input type="number" name="lotStep" min="0.00001" step="0.00001"></label>
                 <label>Minimum lot<input type="number" name="minLot" min="0.00001" step="0.00001"></label>
-                <label>Broker offset ($)<input type="number" name="offset" step="0.01"></label>
-                <label>Assumed spread ($)<input type="number" name="spread" min="0" max="1000" step="0.01"></label>
-                <label>Max spread ($)<input type="number" name="maxSpread" min="0.01" max="1000" step="0.05"></label>
+                <label>Broker offset (<span class="unit">USD</span>)<input type="number" name="offset" step="0.01"></label>
+                <label>Assumed spread (<span class="unit">USD</span>)<input type="number" name="spread" min="0" max="1000" step="0.01"></label>
+                <label>Max spread (<span class="unit">USD</span>)<input type="number" name="maxSpread" min="0.01" max="1000" step="0.05"></label>
                 <label>Publish grade<select name="minGrade"><option value="A">A only</option><option value="B">B and A</option><option value="C">All (C too)</option></select></label>
                 <label>Entry<select name="entry"><option value="market">Market at confirmation</option><option value="limit">Limit (50% retrace / level)</option></select></label>
                 <label class="full">Partial close TP1 / TP2 / TP3 (%)<input type="text" name="split" inputmode="numeric" pattern="[0-9 /]+" style="font-family:var(--font-mono);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 6px"></label>
@@ -234,7 +240,7 @@
                 </fieldset>
               </form>
             </details>
-            <p class="caption" id="saDisc">Setups are rule-based observations from past prices. They are not financial advice and not a guarantee. Check the Stats view before trusting any setup type. Prices are Kraken BTC/USD spot prices. Execution prices and spread can differ.</p>
+            <p class="caption" id="saDisc">Setups are rule-based observations from past prices. They are not financial advice and not a guarantee. Check the Stats view before trusting any setup type. Prices follow the selected chart. Execution prices and spread can differ.</p>
           </section>
         </div>
       </div>

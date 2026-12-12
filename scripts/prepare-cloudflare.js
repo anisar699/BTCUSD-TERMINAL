@@ -4,7 +4,7 @@ import {renderPricing} from '../src/pricing.js';
 const out=new URL('../dist-cloudflare/',import.meta.url);
 const formPages=new Set(['account','trial','support']);
 const guest=process.argv.includes('--guest');
-const accessCard='<article class="plan"><h3>Free access</h3><ul><li>Live Kraken BTC/USD Spot and seven timeframes</li><li>Market structure, levels, and Replay</li></ul><a class="btn gold" href="/terminal">Open chart</a></article>';
+const accessCard='<article class="plan"><h3>Free access</h3><ul><li>Binance BTC/USDT or Kraken BTC/USD Spot on seven timeframes</li><li>Market structure, levels, and Replay</li></ul><a class="btn gold" href="/terminal">Open chart</a></article>';
 const chart=new URL('index.html',out);
 await writeFile(chart,(await readFile(chart,'utf8')).replace('<html lang="en">','<html lang="en" data-demo-source="kraken">')
   .replace('</head>','<link rel="manifest" href="/manifest.webmanifest"></head>')
@@ -20,16 +20,16 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
     .replace('The <a href="/terminal">Market chart</a> is public.','The <a href="/terminal">Market chart</a> and <a href="/demo">Demo</a> are public.')
     .replace('<!-- BTC_OFFERINGS -->',guest?accessCard:renderPricing())
     .replace('Explore the chart and Replay with practice candles.','Explore a frozen window of closed Kraken candles, or import a BTC/USD recording.')
-    .replace('Follow Kraken BTC/USD Spot in Market. Use Demo / Replay to practise on synthetic candles or import your own recording.','Follow Kraken BTC/USD Spot in Market. In Demo / Replay, use a frozen window of closed Kraken candles or import your own recording.')
+    .replace('Follow Binance BTC/USDT or Kraken BTC/USD Spot in Market. Use Demo / Replay to practise on synthetic candles or import your own recording.','Follow Binance BTC/USDT or Kraken BTC/USD Spot in Market. In Demo / Replay, use a frozen window of closed Kraken candles or import your own recording.')
     .replace('The separate demo uses practice or imported candles.','Demo and Replay use a frozen Kraken snapshot or a recording you import.')
-    .replace('The public Market chart uses Kraken BTC/USD Spot. Demo and Replay use synthetic practice candles or recordings you import.','Market uses Kraken BTC/USD Spot when access is enabled. Demo and Replay use a frozen Kraken snapshot or a recording you import.')
+    .replace('Demo and Replay use synthetic practice candles or recordings you import.','Demo and Replay use a frozen Kraken snapshot or a recording you import.')
     .replace('Practice prices are not market quotes.','Imported recordings do not provide live market quotes.');
   if(page==='commercial'){
     html=html.replace(/    <div class="shot" data-demo-embed>[\s\S]*?\n    <\/div>\n/,'')
       .replace(/<section class="band">\s*<div class="wrap">\s*<h2>See it in action<\/h2>[\s\S]*?<\/section>\n/,'')
       .replace('Open live chart','Open Market chart')
       .replace('Practice in Replay using synthetic candles or import a BTC/USD recording.','Import a BTC/USD recording to step through it in Replay.')
-      .replace('The live chart is public during review and checkout is disabled.','The public Market chart uses Kraken BTC/USD Spot. Checkout is disabled.')
+      .replace('The live chart is public during review and checkout is disabled.','The public chart supports Binance and Kraken. Checkout is disabled.')
       .replace('Open the <a href="/terminal">live chart</a> without signing in.','Open the public <a href="/terminal">Market chart</a> or try a Kraken snapshot in <a href="/demo">Demo</a>.')
       .replace('to explore practice candles, import a recording or step through candles with Replay.','to open a frozen window of closed Kraken candles, import a recording, or step through candles with Replay.')
       .replace('The public chart works on multiple devices. Protected checkout actions use one active browser, which you can switch in your account.','Demo works without sign-in. A new sign-in replaces the previous account session.');
@@ -60,10 +60,10 @@ for(const page of ['account','trial','support','plans','commercial','legal','gui
       .replace('Sign in with email','Sign in with an access key')
       .replace('<a class="btn block" href="/terminal">Open chart</a>','<a class="btn block" href="/terminal">Open Market chart</a><a class="btn block" href="/demo">Open Demo / Replay</a>')
       .replace(/<a href="\/trial">Start free trial<\/a> · /,'');
-    if(page==='plans')html=html.replace('The Kraken BTC/USD chart is public during review. These Pro prices are for reference and checkout is disabled.','The Kraken BTC/USD chart and Replay are free to use.')
+    if(page==='plans')html=html.replace('The Bitcoin chart is public during review. These Pro prices are for reference and checkout is disabled.','The Bitcoin chart and Replay are free to use.')
       .replace('aria-label="Pro pricing"','aria-label="Free access"')
       .replace(/<a href="\/pay"><b>Checkout status<\/b>[\s\S]*?<\/a>/,'');
-    if(page==='commercial')html=html.replace('Pro pricing is shown for reference. The public Market chart uses Kraken BTC/USD Spot. Checkout is disabled.','The public Kraken Market chart and Replay are free to use.');
+    if(page==='commercial')html=html.replace('Pro pricing is shown for reference. The public chart supports Binance and Kraken. Checkout is disabled.','The public Market chart and Replay are free to use.');
     if(page==='trial')html=html.replace(/    <ul class="perks">.*?<\/ul>\n/,'')
       .replace(/    <p class="note">By starting the trial[\s\S]*?<\/p>\n/,'')
       .replace('<title>Free 1-day trial · BTC/USD Terminal</title>','<title>Free access · BTC/USD Terminal</title>')

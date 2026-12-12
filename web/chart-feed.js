@@ -1,3 +1,4 @@
+import {binanceSockets,binanceMessage,getBinanceHistory,pollBinance,pollBinanceBook} from './binance.js';
 import {normalizeStream, ohlcSubscription, subscription} from '../src/kraken-stream.js';
 import {marketDisplay, requestJsonWithDeadline, wsFreshMs} from '../src/market-display.js';
 import {readTradeBatch, accumulateTrades, displayTradeBars, isFreshTrade} from '../src/kraken-trades.js';
@@ -16,12 +17,17 @@ export async function getKrakenHistory(frame, controller) {
 
 // A single selected-frame socket owns the book, trades and forming candle.
 // The independently fetched REST history is the authority for final candles.
-export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, monitorBackground}) {
+export const createKrakenChartFeed = options => createChartFeed({...options,exchange:"kraken"});
+
+export function createChartFeed({exchange, onView, onAccess, onTrade, preferRelay, monitorBackground}) {
+  const binance = exchange === 'binance';
+  const endpoints = binance ? binanceSockets : directEndpoints;
+  const history = binance ? getBinanceHistory : getKrakenHistory;
   let enabled, clockSkew = 0, frame, tag = 0, snapshot, error, configRequest;
   let socket, relay, reconnect, retries = 0, request, poll, paint;
   let sharedStream = false, sharedSocket, relayActivity = 0, nextSocket = 0;
   let endpoint = 0, socketActivity = 0;
-  let book, ohlc, tradeState, quote, started = 0, lastRelayAttempt = 0, lastPoll = 0;
+  let bookRequest, book, ohlc, tradeState, quote, started = 0, lastRelayAttempt = 0, lastPoll = 0;
 
   const now = () => Date.now() + clockSkew;
   const ready = () => enabled && frame && (!document.hidden || monitorBackground()) && navigator.onLine !== false;
@@ -38,7 +44,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     if (composed.source?.channel === 'trade') composed.source.transport = quote?.transport;
     const view = marketDisplay({snapshot, ticker:quote, candle:composed.source, tickerConnected:tradeConnected(),
       ohlcConnected:composed.source?.channel === 'trade' ? tradeConnected() : socket?.readyState === 1, error, now:time});
-    const orderBook = socket?.readyState === 1 && book && time - book.at < wsFreshMs ? book :
+    const orderBook = (socket?.readyState === 1 || book?.polled) && book && time - book.at < wsFreshMs ? book :
       snapshot && !snapshot.offlineSaved && navigator.onLine !== false && time - (snapshot.tickerAt ?? snapshot.checkedAt) < wsFreshMs ? snapshot : null;
     onView({frame, snapshot, bars:composed.bars, view, book:orderBook, error});
   }
@@ -57,8 +63,8 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     previous.close();
   }
 
-  function consume(message, transport) {
-    const time = now(), batch = readTradeBatch(message, time);
+  function consume(batch, transport) {
+    const time = now();
     if (!batch.length) return;
     const next = accumulateTrades(tradeState, batch, frame, time);
     if (!next.accepted.length) {
@@ -84,9 +90,9 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
   }
 
   function connect() {
-    if (preferRelay || !ready() || socket || reconnect || !globalThis.WebSocket) return;
+    if ((!binance && preferRelay) || !ready() || socket || reconnect || !globalThis.WebSocket) return;
     let ws;
-    try { ws = new WebSocket(directEndpoints[endpoint]); } catch { retryDirect(); return; }
+    try { ws = new WebSocket(endpoints[endpoint]); } catch { retryDirect(); return; }
     socket = ws;
     socketActivity = Date.now();
     ws.onclose = () => lostSocket(ws);
@@ -94,6 +100,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     ws.onopen = () => {
       if (socket !== ws) return;
       socketActivity = Date.now();
+      if (binance) return; // Combined streams subscribe in the URL.
       try { for (const message of subscription(frame)) ws.send(JSON.stringify(message)); }
       catch { dropSocket(ws); }
     };
@@ -102,7 +109,13 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
       socketActivity = Date.now();
       try {
         const message = JSON.parse(event.data);
-        if (message.channel === 'trade') { consume(message, 'direct'); return; }
+        if (binance) {
+          const event = binanceMessage(message, now());
+          if (event?.book) { book = event.book; scheduleUpdate(); }
+          if (event?.batch) consume(event.batch, 'direct');
+          return;
+        }
+        if (message.channel === 'trade') { consume(readTradeBatch(message,now()), 'direct'); return; }
         const data = normalizeStream(message, frame, now());
         if (!data) return;
         if (data.kind === 'ticker') book = data;
@@ -117,7 +130,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
   }
 
   function retryDirect() {
-    endpoint = (endpoint + 1) % directEndpoints.length;
+    endpoint = (endpoint + 1) % endpoints.length;
     if (ready()) reconnect = setTimeout(() => { reconnect = null; connect(); }, Math.min(30_000, 5000 * 2 ** Math.min(retries++,3)) + Math.random() * 350);
   }
 
@@ -143,8 +156,8 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
         message.type = 'update';
         if (streamingTrades(now())) return;
         if (readTradeBatch(message,now()).length) lastPoll = now();
-        consume(message,'poll');
-      } else consume(message,'relay');
+        consume(readTradeBatch(message,now()),'poll');
+      } else consume(readTradeBatch(message,now()),'relay');
     } catch {}
   }
 
@@ -202,15 +215,24 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     if (!ready()) return;
     const time = now(), expected = tag;
     started ||= time;
+    if (binance && !bookRequest && (!book || time - book.at > 5000) && time - lastPoll >= 2000) {
+      const controller = bookRequest = new AbortController();
+      pollBinanceBook(controller,now).then(value => {
+        if (tag !== expected || !value || !ready() || book?.at >= time) return;
+        book = {...value, polled:true};
+        scheduleUpdate();
+      }).catch(() => {}).finally(() => { if (bookRequest === controller) bookRequest = null; });
+    }
     if (streamingTrades(time)) return;
-    if ((preferRelay || time - started >= (sharedStream ? 1800 : 4000)) && time - lastRelayAttempt > 15_000) connectRelay(time);
+    if (!binance && (preferRelay || time - started >= (sharedStream ? 1800 : 4000)) && time - lastRelayAttempt > 15_000) connectRelay(time);
     if (poll || time - lastPoll < 2000) return;
     lastPoll = time;
     const controller = new AbortController();
     poll = controller;
     try {
-      const data = await requestJsonWithDeadline('/api/market/trades', controller, {timeout:5500});
-      if (!controller.signal.aborted && tag === expected && ready() && !streamingTrades(now())) consume(data, 'poll');
+      const batch = binance ? await pollBinance(controller,now) :
+        readTradeBatch(await requestJsonWithDeadline('/api/market/trades', controller, {timeout:5500}),now());
+      if (!controller.signal.aborted && tag === expected && ready() && !streamingTrades(now())) consume(batch, 'poll');
     } catch {} finally { if (poll === controller) poll = null; }
   }
 
@@ -219,7 +241,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     const controller = new AbortController(), expected = tag;
     request = controller;
     try {
-      const data = await getKrakenHistory(frame, controller);
+      const data = await history(frame, controller, now);
       if (tag !== expected || controller.signal.aborted) return;
       if (!data.offlineSaved || !snapshot) snapshot = data;
       error = data.offlineSaved === true;
@@ -234,6 +256,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
 
   function cancelFrameRequests() {
     tag++;
+    bookRequest?.abort(); bookRequest = null;
     request?.abort(); poll?.abort(); request = poll = null;
   }
 
@@ -258,7 +281,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
   }
 
   async function restoreOffline() {
-    if (!frame || navigator.onLine !== false || snapshot) return;
+    if (binance || !frame || navigator.onLine !== false || snapshot) return;
     const expected = tag;
     try {
       const saved = await getKrakenHistory(frame, new AbortController());
@@ -275,7 +298,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     configRequest = requestJsonWithDeadline('/api/config?clock=1', new AbortController(), {timeout:9000}).then(config => {
       if (typeof config?.liveEnabled !== 'boolean') throw Error('Unexpected market configuration');
       if (Number.isFinite(config.serverTime)) clockSkew = config.serverTime - (Date.now() + started) / 2;
-      sharedStream = config.sharedStream === true;
+      sharedStream = !binance && config.sharedStream === true;
       enabled = config.liveEnabled;
       if (!enabled) snapshot = undefined;
       error = !enabled;
@@ -317,7 +340,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     snapshot = cached;
     ohlc = null;
     if (tradeState?.last) tradeState = accumulateTrades(undefined,[tradeState.last],frame,now());
-    if (previous && socket?.readyState === 1) {
+    if (!binance && previous && socket?.readyState === 1) {
       try {
         socket.send(JSON.stringify(ohlcSubscription(previous,'unsubscribe')));
         socket.send(JSON.stringify(ohlcSubscription(frame)));
