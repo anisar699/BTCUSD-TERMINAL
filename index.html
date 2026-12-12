@@ -3,19 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#100f0c">
+  <meta name="theme-color" content="#0e0e18">
   <meta name="description" content="Kraken BTC/USD spot chart with market structure, multi-timeframe indicators and replay.">
   <link rel="icon" href="/btc.svg" type="image/svg+xml">
   <title>BTC/USD Terminal</title>
 </head>
 <body>
 <div class="term">
+  <div class="mast">
+    <a class="wordmark" href="/" aria-label="BTC/USD Terminal home"><img src="/btc.svg" alt="" width="32" height="28"><span>BTC/USD Terminal</span></a>
+    <nav class="term-nav" aria-label="Terminal navigation">
+      <a href="/terminal" id="marketLink"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v17h18M6 14l5-6 4 4 6-8m-5 0h5v5"/></svg>Chart</a>
+      <a href="/demo" id="demoLink"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5M10 8l6 4-6 4z"/></svg>Replay</a>
+      <a href="/guide"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Guide</a>
+    </nav>
+    <a class="help-link" href="/help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1"/></svg><span>Help</span></a>
+    <button class="ghost icon theme-btn" id="theme" type="button" aria-label="Colour theme"></button>
+    <a class="profile" href="/account" aria-label="Account"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0Z"/></svg></a>
+  </div>
   <header class="hdr">
     <div class="inst">
-      <div class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="27" height="27"></div>
+      <div class="au" aria-hidden="true">₿</div>
       <div>
         <div class="sym">BTC/USD</div>
-        <div class="nm">Bitcoin / U.S. Dollar · <span id="srcNote">Kraken Spot</span></div>
+        <div class="nm"><span id="srcNote">Kraken Spot</span></div>
       </div>
     </div>
     <div class="quote">
@@ -29,7 +40,6 @@
       <div class="range"><dt>UTC day range</dt><dd><span id="dl">—</span><span class="rbar" aria-hidden="true"><i id="rmark"></i></span><span id="dh">—</span></dd></div>
       <div><dt>ATR 14</dt><dd id="atrv">—</dd></div>
     </dl>
-    <button class="ghost icon theme-btn" id="theme" type="button" aria-label="Colour theme"></button>
   </header>
 
   <nav class="tools" aria-label="Chart controls">
@@ -89,16 +99,6 @@
       </div>
       <div class="panes">
         <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview">
-          <section class="sec" id="marketBrief">
-            <h2><span class="lbl">Market brief</span><span class="hint" id="briefAsOf"></span></h2>
-            <p class="caption" id="briefSummary">Waiting for a closed candle.</p>
-            <p class="caption" id="briefLevels" hidden></p>
-          </section>
-          <section class="sec" id="regimeCard" hidden>
-            <h2><span class="lbl">Market regime</span><span class="hint" id="regimeFrame"></span></h2>
-            <p class="caption" id="regimeBrief"></p>
-            <p class="caption" id="regimeDetail"></p>
-          </section>
           <section class="sec">
             <h2><span class="lbl">Technical score</span><span class="hint" id="sumTf">15m</span></h2>
             <div class="gauge-row">
@@ -109,17 +109,29 @@
                 <div class="votes" id="votes"></div>
               </div>
             </div>
+            <details class="rating-detail"><summary>Indicator breakdown</summary>
             <div class="sigs" id="sigs"></div>
             <p class="caption">The score: moving-average and oscillator votes are averaged per group, then the two groups are averaged, as in TradingView's Technical Ratings. Above +0.1 is Buy, above +0.5 Strong Buy. A summary of the indicators, not a probability.</p>
+          </details>
           </section>
-          <section class="sec" id="patSec" aria-labelledby="patTitle">
-            <h2><span class="lbl" id="patTitle">Chart patterns</span><span class="hint" id="patTf"></span></h2>
-            <ul class="pattern-list" id="patL"></ul>
-            <p class="caption">Patterns and trend lines use closed candles. A target measures the height of a pattern from its break. Turn on both layers under Structure, or Layers on mobile, to see them on the chart.</p>
+          <section class="sec" id="marketBrief">
+            <h2><span class="lbl">Market brief</span><span class="hint" id="briefAsOf"></span></h2>
+            <p class="caption" id="briefSummary">Waiting for a closed candle.</p>
+            <p class="caption" id="briefLevels" hidden></p>
           </section>
           <section class="sec">
             <h2><span class="lbl">Multi-timeframe</span><span class="hint">EMA trend · RSI · MACD</span></h2>
             <div class="tbl-wrap"><table id="mtf"><thead><tr><th>TF</th><th>Trend</th><th class="r">RSI</th><th class="r">MACD</th><th class="r">Rating</th></tr></thead><tbody></tbody></table></div>
+          </section>
+          <section class="sec" id="regimeCard" hidden>
+            <h2><span class="lbl">Market regime</span><span class="hint" id="regimeFrame"></span></h2>
+            <p class="caption" id="regimeBrief"></p>
+            <p class="caption" id="regimeDetail"></p>
+          </section>
+          <section class="sec" id="patSec" aria-labelledby="patTitle">
+            <h2><span class="lbl" id="patTitle">Chart patterns</span><span class="hint" id="patTf"></span></h2>
+            <ul class="pattern-list" id="patL"></ul>
+            <p class="caption">Patterns and trend lines use closed candles. A target measures the height of a pattern from its break. Turn on both layers under Structure or Layers, to see them on the chart.</p>
           </section>
         </div>
         <div class="pane" id="pane-levels" role="tabpanel" aria-labelledby="tab-levels">
@@ -242,7 +254,6 @@
     <button id="chartInstall" type="button" class="ghost" hidden>Install</button>
     <span id="installHint" hidden>Use Safari Share, then Add to Home Screen.</span>
     <button class="ghost" id="guideBtn" type="button" aria-haspopup="dialog">Chart tour</button>
-    <nav class="term-nav" aria-label="Terminal navigation"><a href="/terminal" id="marketLink">Market</a><a href="/demo" id="demoLink">Demo / Replay</a><a href="/account">Account</a><a href="/guide">Guide</a></nav>
     <span class="end">Analysis aid, not financial advice · Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></span>
   </footer>
 </div>

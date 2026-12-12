@@ -9,6 +9,7 @@ import {dayStats, swingMarks, barsAt, closedPrefix, completePeriod, contiguous, 
 import {createKrakenChartFeed, getKrakenHistory} from './chart-feed.js';
 import {setupChartTools} from './chart-tools.js';
 import './style.css';
+import './workspace.css';
 
 (function () {
   'use strict';
@@ -53,7 +54,7 @@ import './style.css';
     { id: 'setups', g: 'g-smc', name: 'Setups', sw: '--gold', on: true, desc: 'Active setups as long/short position boxes' },
     { id: 'seth',   g: 'g-smc', name: 'Setup history', sw: '--muted', on: false, desc: 'The last five finished setups, faded, with their outcome' }
   ];
-  // the Clean view, which is also where a phone starts: a small screen with every layer on is hard to read
+  // Start with Clean on all screens. Saved layer selections take priority.
   var CLEAN_LAYERS = ['sr', 'ema', 'vwap', 'vol', 'rsi', 'setups'];
   // a narrow chart (a phone held upright): fewer labels, lighter zones, a note when every layer is turned on
   function narrowScreen() { return !!(window.matchMedia && matchMedia('(max-width: 560px)').matches); }
@@ -63,7 +64,7 @@ import './style.css';
   // write text only when it changed: quotes arrive several times a second and most fields stay the same
   function put(id, s) { var el = $(id); if (el.textContent !== s) el.textContent = s; return el; }
   var cssv = function (n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); };
-  var C = {}, MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace', DISPLAY = '"Barlow Condensed", "Arial Narrow", sans-serif';
+  var C = {}, MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace', DISPLAY = 'Inter, sans-serif';
   var COLOR_KEYS = ['bg', 'frame', 'chart', 'raise', 'gold-deep', 'panel', 'panel-2', 'line', 'grid', 'fg', 'sub', 'muted', 'gold', 'gold-soft', 'up', 'down', 'warn', 'info', 'violet', 'ema20', 'ema50', 'ema200', 'vwap', 'bsl', 'ssl', 'ob', 'fvg', 'sr', 'conf', 'liq', 'struct', 'piv', 'bull', 'bear'];
   function readColors() { COLOR_KEYS.forEach(function (k) { C[k] = cssv('--' + k); }); }
   readColors();
@@ -83,7 +84,7 @@ import './style.css';
   // on this device). The page is drawn in the resolved theme from here on; a demo framed in the dark landing page
   // stays dark on Auto.
   var THEMES = { auto: 'Auto', light: 'Light', dark: 'Dark' }, THEME_NEXT = { auto: 'light', light: 'dark', dark: 'auto' };
-  var themePick = load('theme', 'auto'); if (!own2(THEMES, themePick)) themePick = 'auto';
+  var themePick = load('theme', 'dark'); if (!own2(THEMES, themePick)) themePick = 'auto';
   var themeMq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
   var framed = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
   function themeNow() { return themePick !== 'auto' ? themePick : !framed && themeMq && themeMq.matches ? 'light' : 'dark'; }
@@ -131,8 +132,8 @@ import './style.css';
     snapAt: null, A: null, dirty: true, needFull: true, tool: null, measure: null, levels: [],
     demo: null   // the demo build: { state: 'loading' | 'ready' | 'error', msg } (it never asks the live feed)
   };
-  var saved = loadObj('layers'), phoneFirst = !Object.keys(saved).length && narrowScreen();
-  LAYERS.forEach(function (l) { S.on[l.id] = typeof saved[l.id] === 'boolean' ? saved[l.id] : phoneFirst ? CLEAN_LAYERS.indexOf(l.id) >= 0 : l.on; });
+  var saved = loadObj('layers'), firstView = !Object.keys(saved).length;
+  LAYERS.forEach(function (l) { S.on[l.id] = typeof saved[l.id] === 'boolean' ? saved[l.id] : firstView ? CLEAN_LAYERS.indexOf(l.id) >= 0 : l.on; });
   var TZS = ['local', 'UTC', 'Asia/Karachi', 'Europe/London', 'America/New_York'];
   makeFormats(TZS.indexOf(load('tz', 'local')) >= 0 ? load('tz', 'local') : 'local');
   // armed alerts survive a reload; anything malformed in storage is dropped
@@ -1948,10 +1949,10 @@ import './style.css';
   function polar(a, r) { var t = (a - 90) * Math.PI / 180; return [90 + r * Math.cos(t), 92 + r * Math.sin(t)]; }
   function arc(a0, a1, r) { var p0 = polar(a0, r), p1 = polar(a1, r); return 'M' + p0[0].toFixed(2) + ' ' + p0[1].toFixed(2) + ' A' + r + ' ' + r + ' 0 0 1 ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2); }
   function drawGauge(score) {
-    var a = clamp(score, -1, 1) * 90, svg = '', tip = polar(a, 58);
+    var a = clamp(score, -1, 1) * 90, svg = '', tip = polar(a, 65);
     BANDS.forEach(function (b) {
       var on = a >= b[0] && a <= b[1];
-      svg += '<path d="' + arc(b[0] + 1.5, b[1] - 1.5, 70) + '" fill="none" stroke-width="' + (on ? 11 : 8) + '" stroke="' + C[b[2]] + '" stroke-opacity="' + (on ? 1 : b[3] * 0.4) + '"/>';
+      svg += '<path d="' + arc(b[0] + 1.5, b[1] - 1.5, 70) + '" fill="none" stroke-width="' + (on ? 11 : 8) + '" stroke="' + C[b[2]] + '" stroke-opacity="' + (on ? 1 : b[3] * 0.86) + '"/>';
     });
     svg += '<text x="20" y="103" text-anchor="middle">SELL</text><text x="160" y="103" text-anchor="middle">BUY</text><text x="90" y="12" text-anchor="middle">NEUTRAL</text>';
     svg += '<line x1="90" y1="92" x2="' + tip[0].toFixed(2) + '" y2="' + tip[1].toFixed(2) + '" stroke="' + C.fg + '" stroke-width="2.5" stroke-linecap="round"/>';
@@ -3258,7 +3259,7 @@ import './style.css';
     ['swing', 'Swing', ['ema', 'st', 'sr', 'conf', 'macd', 'setups'], '1H to 1D: EMAs, Supertrend, multi-timeframe zones, MACD'],
     ['liq', 'Liquidity', ['lmap', 'eq', 'swp', 'sess', 'sr', 'setups'], 'Where stops rest: pools, equal highs and lows, sweeps'],
     ['smc', 'Smart money', ['sr', 'sess', 'swp', 'eq', 'ms', 'ob', 'fvg', 'vol', 'rsi', 'lmap', 'setups'], 'Structure, order blocks, fair value gaps, sweeps'],
-    ['standard', 'Standard', LAYERS.filter(function (l) { return l.on; }).map(function (l) { return l.id; }), 'The starting layout, most layers on'],
+    ['standard', 'Standard', LAYERS.filter(function (l) { return l.on; }).map(function (l) { return l.id; }), 'Most layers on'],
     ['all', 'All', ALL_IDS, 'Every layer: crowded on a phone']
   ];
   // "My view": the viewer's own set of layers, saved on this device
@@ -3425,7 +3426,7 @@ import './style.css';
       setIdle(true);
     }, 2500);
   }
-  var COVERED = ['.hdr', '.notices', '.side', '.statusbar'], focusBack = null;
+  var COVERED = ['.mast', '.hdr', '.notices', '.side', '.statusbar'], focusBack = null;
   function setInert(on) { COVERED.forEach(function (sel) { var el = document.querySelector(sel); if (!el) return; el.inert = on; if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert'); }); }
   function setFull(on) {
     if (on === isFull()) return;

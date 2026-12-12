@@ -32,7 +32,7 @@ function chartPicture(shot,info,colors,brief){
   ctx.drawImage(shot,0,head,width,height);
   const title=brief?'BTC/USD Market brief':'BTC/USD · '+info.frame;
   ctx.fillStyle=colors.fg;
-  ctx.font='700 '+(width<500?22:30)+'px Barlow Condensed, sans-serif';
+  ctx.font='700 '+(width<500?22:30)+'px Inter, sans-serif';
   ctx.fillText(title,pad,brief?56:32,width-pad*2);
   ctx.fillStyle=colors.gold;
   ctx.font='600 '+(width<500?17:20)+'px monospace';

@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="26" fill="#14171c"/><circle cx="64" cy="64" r="44" fill="#ffb345"/><text x="64" y="85" fill="#14171c" font-family="system-ui,sans-serif" font-weight="800" text-anchor="middle" font-size="64">₿</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 30">
+  <path fill="#a47aff" d="M0 27 11 3h6L6 27z"/>
+  <path fill="#bc91ff" d="M10 27 21 3h6L16 27z"/>
+  <path fill="#deb4ff" d="M20 27 31 3h5L25 27z"/>
+</svg>
