@@ -21,6 +21,7 @@ body {
 }
 .term-nav [aria-current] svg { color:var(--gold) }
 .help-link { margin-left:auto }
+.mast:not(:has(.help-link)) .theme-btn { margin-left:auto }
 .mast .theme-btn { position:static; background:none; border:0 }
 .mast .profile { height:31px; width:31px; border:1px solid var(--gold-deep); border-radius:50%; background:#ac72ff26; color:var(--gold-soft); justify-content:center }
 .hdr,.side,.chart-wrap,.tools { border:1px solid var(--line); border-radius:12px }

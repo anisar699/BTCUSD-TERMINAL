@@ -15,6 +15,8 @@ const headerBase={'x-content-type-options':'nosniff','referrer-policy':'same-ori
 const challengeOrigin='https://challenges.cloudflare.com';
 const indexable=['/','/terminal','/demo','/learn','/methodology','/help','/legal'];
 const lockedFiles=new Set(['/owner.html','/research.html']);
+const accountPages=new Set(['/plans.html','/account.html','/trial.html','/support.html',
+  '/owner.html','/checkout.html','/research.html','/signin.html']);
 const signupRedirect=(path,standalone)=> (standalone?'/login':'/signin-with-chatgpt')+'?return_to='+encodeURIComponent(path);
 
 export function createSiteWorker({asset,auth}){
@@ -25,17 +27,25 @@ export function createSiteWorker({asset,auth}){
   return {
     async fetch(req,env){
       const url=new URL(req.url),path=normalizePathname(url.pathname);
+      const file=auth&&path==='/login'?'/signin.html':routes.get(path)||path;
+      const marketOnly=auth&&env.BTC_GUEST_PREVIEW==='true'&&env.BTC_PUBLISH_ACCOUNT_FEATURES!=='true';
+      if(marketOnly&&(accountPages.has(file)||commerce.has(path)||path==='/signin-with-chatgpt'||
+        path.startsWith('/api/auth/')||path.startsWith('/api/owner/'))){
+        return new Response(req.method==='HEAD'?null:'Page not found.',{status:404,
+          headers:{...headers,'cache-control':'no-store','x-robots-tag':'noindex'}});
+      }
+      const publicRoutes=marketOnly?indexable.filter(route=>route!=='/help'):indexable;
       const viewer=()=>auth?auth.viewer(req,env):hostedIdentity(req);
       if(auth&&req.method==='GET'&&path==='/robots.txt')return new Response(
         'User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /login\nDisallow: /api/\nSitemap: '+url.origin+'/sitemap.xml\n',
         {headers:{'content-type':'text/plain; charset=utf-8'}});
       if(auth&&req.method==='GET'&&path==='/sitemap.xml')return new Response(
         '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
-        indexable.map(route=>'<url><loc>'+url.origin+route+'</loc></url>').join('')+'</urlset>',
+        publicRoutes.map(route=>'<url><loc>'+url.origin+route+'</loc></url>').join('')+'</urlset>',
         {headers:{'content-type':'application/xml; charset=utf-8'}});
       if(auth&&req.method==='GET'&&path==='/llms.txt')return new Response(
-        '# BTC/USD Terminal\n\nFree chart and Replay for Kraken BTC/USD Spot. Setup research remains Unvalidated.\n\n'+
-        indexable.map(route=>'- '+url.origin+route).join('\n')+'\n',
+        '# BTC/USD Terminal\n\nFree Binance BTC/USDT and Kraken BTC/USD Spot charts with Replay. Setup research remains Unvalidated.\n\n'+
+        publicRoutes.map(route=>'- '+url.origin+route).join('\n')+'\n',
         {headers:{'content-type':'text/plain; charset=utf-8'}});
       if(auth&&path.startsWith('/api/auth/'))return auth.handle(req,env,path);
       if(auth&&['/api/owner/history','/api/owner/history.csv','/api/owner/invites'].includes(path)){
@@ -74,7 +84,6 @@ export function createSiteWorker({asset,auth}){
       }
       if(req.method!=='GET'&&req.method!=='HEAD')return new Response('Method not allowed',{status:405,headers});
       if(auth&&path==='/signin-with-chatgpt')return Response.redirect(url.origin+signupRedirect(url.searchParams.get('return_to')||'/account',true),302);
-      const file=auth&&path==='/login'?'/signin.html':routes.get(path)||path;
       if(lockedFiles.has(file)){
         const user=await viewer();
         if((auth&&!user)||(file==='/owner.html'&&!auth&&!req.headers.get('oai-authenticated-user-id')))
@@ -92,7 +101,13 @@ export function createSiteWorker({asset,auth}){
         responseHeaders.set('content-security-policy',headers['content-security-policy'].replace("connect-src 'self'", "connect-src 'self'"+relay+binance));
       }
       responseHeaders.set('cache-control',file.startsWith('/assets/')?'private, max-age=86400, immutable':'private, no-store');
-      return new Response(req.method==='HEAD'?null:response.body,{status:response.status,headers:responseHeaders});
+      let body=req.method==='HEAD'?null:response.body;
+      if(marketOnly&&body&&responseHeaders.get('content-type')?.startsWith('text/html')){
+        body=new HTMLRewriter().on('[data-account-feature]',{element(element){element.remove();}})
+          .transform(response).body;
+        responseHeaders.delete('content-length');
+      }
+      return new Response(body,{status:response.status,headers:responseHeaders});
     }
   };
 }

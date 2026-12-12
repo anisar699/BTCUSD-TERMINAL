@@ -17,10 +17,10 @@
     <a class="brand" href="/"><span class="au" aria-hidden="true"><img src="/btc.svg" alt="" width="24" height="24"></span><span>BTC/USD Terminal</span></a>
     <div class="links">
       <a class="opt" href="#features">Features</a>
-      <a class="opt" href="#pricing">Pricing</a>
-      <a href="/help">Help</a>
+      <a data-account-feature class="opt" href="#pricing">Pricing</a>
+      <a data-account-feature href="/help">Help</a>
     </div>
-    <a class="btn sm" href="/login">Sign in</a>
+    <a data-account-feature class="btn sm" href="/login">Sign in</a>
   </div>
 </nav>
 
@@ -76,7 +76,7 @@
     </div>
   </div>
 </section>
-<section id="pricing" class="band">
+<section data-account-feature id="pricing" class="band">
   <div class="wrap">
     <h2>Plans</h2>
     <p class="sub">Pro pricing is shown for reference. The live chart is public during review and checkout is disabled.</p>
@@ -96,11 +96,11 @@
 <section id="faq">
   <div class="wrap faq-wrap">
     <h2>Questions</h2>
-    <details><summary>How do I get access?</summary><p>Open the <a href="/terminal">live chart</a> without signing in. Use <a href="/account">Sign in</a> for your trial, access status and support tickets.</p></details>
-    <details><summary>How do I contact you?</summary><p>Send a ticket through <a href="/help">Help &amp; Support</a>.</p></details>
+    <details data-account-feature><summary>How do I get access?</summary><p>Open the <a href="/terminal">live chart</a> without signing in. Use <a href="/account">Sign in</a> for your trial, access status and support tickets.</p></details>
+    <details data-account-feature><summary>How do I contact you?</summary><p>Send a ticket through <a href="/help">Help &amp; Support</a>.</p></details>
     <details><summary>How does the demo work?</summary><p><a href="/demo">Preview the Terminal</a> to explore practice candles, import a recording or step through candles with Replay.</p></details>
     <details><summary>Can I use it on my phone?</summary><p>Yes. Open the chart in a modern mobile browser. Use the View, Layers and Draw menus above the chart.</p></details>
-    <details><summary>Can I use one account on two devices?</summary><p>The public chart works on multiple devices. Protected checkout actions use one active browser, which you can switch in your account.</p></details>
+    <details data-account-feature><summary>Can I use one account on two devices?</summary><p>The public chart works on multiple devices. Protected checkout actions use one active browser, which you can switch in your account.</p></details>
     <details><summary>Are these trading signals I should follow?</summary><p>No. BTC/USD Terminal is an analysis tool. The setups are rule-based observations from price, not financial advice. Always decide your own trades and manage your risk.</p></details>
     <details><summary>What prices does the chart use?</summary><p>Market starts on Binance BTC/USDT Spot. Use the pair selector for Kraken BTC/USD Spot. The status shows whether quotes are streaming, a recent snapshot or stale.</p></details>
   </div>
@@ -109,7 +109,7 @@
 
 <footer>
   <div class="wrap">
-    <div><b style="color:var(--sub)">BTC/USD Terminal</b> · <a href="/login">Sign in</a> · <a href="/help">Help</a> · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a> · <a href="/legal#refunds">Refunds</a> · <a href="/legal#risk">Risk</a></div>
+    <div><b style="color:var(--sub)">BTC/USD Terminal</b><span data-account-feature> · <a href="/login">Sign in</a> · <a href="/help">Help</a></span> · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a><span data-account-feature> · <a href="/legal#refunds">Refunds</a></span> · <a href="/legal#risk">Risk</a></div>
     <div>BTC/USD Terminal is an analysis tool, not financial advice. Bitcoin is volatile and trading can lead to losses. Past results do not guarantee future results.</div>
     <div>© <span id="year"></span> BTC/USD Terminal</div>
   </div>

@@ -150,7 +150,8 @@ export function setupChartTools({chart,switchJournal,read,colors,notice,framed,c
   }
   startGuide();
   if(cloudflare)offerInstall();
-  if(!demo){
+  if(!demo&&!byId('chartAccount'))switchJournal('guest');
+  if(!demo&&byId('chartAccount')){
     const refresh=()=>chartAccount(cloudflare,switchJournal);
     void refresh();
     document.addEventListener('visibilitychange',()=>{
@@ -184,6 +185,7 @@ export function setupChartTools({chart,switchJournal,read,colors,notice,framed,c
     else notice('Wait for the chart to load before sharing.');
   };
   const dialog=byId('dailyBrief');
+  if(!dialog)return;
   let daily;
   byId('chartDaily').onclick=()=>{
     daily=read(true);

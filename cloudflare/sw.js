@@ -1,4 +1,4 @@
-const cacheName='btc-worker-public-v2';
+const cacheName='btc-worker-public-v3';
 const marketFrames=new Set(['1m','5m','15m','30m','1h','4h','1D']);
 const publicPages=new Set(['/','/demo','/guide','/help','/learn','/methodology']);
 const publicFiles=new Set(['/btc.svg','/commercial.css','/home.css','/home.js','/pwa.js','/manifest.webmanifest']);
@@ -39,6 +39,7 @@ self.addEventListener('fetch',event=>{
       if(market&&res.headers.get('x-btc-public-market')!=='true'){
         if(res.ok||res.status===401||res.status===403)await cache?.delete(key).catch(()=>{});
       }else if(res.ok)await cache?.put(key,res.clone()).catch(()=>{});
+      else if(res.status===404&&publicPages.has(url.pathname))await cache?.delete(key).catch(()=>{});
       if(candles&&res.status>=500)return await savedCandles(cache,key)||res;
       return res;
     }catch{

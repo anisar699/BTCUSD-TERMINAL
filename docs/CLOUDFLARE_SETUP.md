@@ -1,6 +1,14 @@
 # Free BTC/USD Terminal on Cloudflare
 
-The `cloudflare-staging` branch builds the BTC Terminal for the existing BTC `workers.dev` URL. Market uses Kraken BTC/USD Spot. Demo opens a frozen window of closed Kraken candles, and Replay stays within that window. Users can also import their own recordings. Checkout and settlement are disabled. Public chart access is free. The owner can issue account keys. Paid features are disabled.
+The `cloudflare-staging` branch builds the BTC Terminal for the existing BTC `workers.dev` URL. Market defaults to Binance BTC/USDT Spot with Kraken BTC/USD Spot available in the pair selector. Demo opens a frozen window of closed Kraken candles, and Replay stays within that window. Users can also import their own recordings. Checkout and settlement are disabled. Public chart access is free. The public release shows the chart, Replay, Guide and legal pages.
+
+## Publishing account features
+
+To restore Help, sign-in, accounts, plans, checkout and the owner tools, add the text variable
+`BTC_PUBLISH_ACCOUNT_FEATURES` with value `true` in **Cloudflare → Workers & Pages → btcusd-terminal → Settings → Variables and Secrets**.
+Deploy the setting from the dashboard. This creates a Worker version using the existing code and assets.
+Remove the variable or set it to `false` to return to the public chart and Replay. Existing accounts and settings stay in D1.
+Checkout and settlement have a separate hard-off setting.
 
 ## Owner access without email
 

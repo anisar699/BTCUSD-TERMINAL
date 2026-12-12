@@ -39,6 +39,7 @@ function fixture(){
         catch(error){sqlite.exec('ROLLBACK');throw error;}
       }
     },
+    BTC_PUBLISH_ACCOUNT_FEATURES:'true',
     EMAIL:{send:async message=>sent.push(message)},
     OWNER_EMAIL:owner,BTC_EMAIL_FROM:'notify@example.test',BTC_SIGNIN_EMAILS:member,
     BTC_AUTH_SECRET:crypto.randomUUID(),TURNSTILE_SITEKEY:'fixture-site-key',TURNSTILE_SECRET:'fixture-secret',
@@ -264,4 +265,33 @@ test('owner-issued free keys enable regular accounts without email or payments, 
   assert.equal((await f.request('/api/auth/invite',{key})).status,401);
   assert.equal((await (await f.request('/api/payment')).json()).mode,'off');
   assert.equal(f.sent.length,0);
+});
+
+test('the free public release unpublishes account features and restores them from a runtime variable',async()=>{
+  const f=fixture();
+  Object.assign(f.env,{BTC_GUEST_PREVIEW:'true',ENABLE_KRAKEN_PREVIEW:'true',BTC_FREE_KRAKEN_PREVIEW:'true'});
+  delete f.env.BTC_PUBLISH_ACCOUNT_FEATURES;
+
+  for(const path of ['/help','/support/','/support.html','/login?return_to=/admin','/signin.html',
+    '/signin-with-chatgpt','/account.html','/trial','/plans','/pay','/checkout.html','/admin','/research.html']){
+    const response=await f.request(path);
+    assert.equal(response.status,404,path);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+  }
+  for(const path of ['/api/account','/api/auth/config','/api/owner/invites','/api/plans','/api/payment'])
+    assert.equal((await f.request(path)).status,404,path);
+  for(const path of ['/api/auth/owner','/api/support','/api/payment/order'])
+    assert.equal((await f.request(path,{})).status,404,path);
+
+  for(const path of ['/','/terminal','/demo','/guide','/legal'])
+    assert.equal((await f.request(path)).status,200,path);
+  assert.equal((await (await f.request('/api/config')).json()).liveEnabled,true);
+  assert.doesNotMatch(await (await f.request('/sitemap.xml')).text(),/\/help</);
+
+  f.env.BTC_PUBLISH_ACCOUNT_FEATURES='true';
+  for(const path of ['/login','/help','/support','/plans','/account','/trial','/pay'])
+    assert.equal((await f.request(path)).status,200,path);
+  assert.equal((await f.request('/admin')).status,302);
+  assert.equal((await (await f.request('/api/payment')).json()).mode,'off');
+  assert.match(await (await f.request('/sitemap.xml')).text(),/\/help</);
 });
