@@ -5,7 +5,7 @@ import {parseRecording} from '../src/market-display.js';
 import {riskSize} from '../src/structure.js';
 import {mergeOverlayLabels,nearestOverlayZones,overlayMeaning,smartLayers,trimFairValueGap} from '../src/chart-overlays.js';
 import {closedChartShapes, PAT_NAME, PAT_SHORT, patTri, tlAt} from '../src/chart-patterns.js';
-import {dayStats, swingMarks, barsAt, closedPrefix, completePeriod, contiguous, marketRegime, swings, terminalBars, trueRange, utcDay, utcWeek, wilder} from '../src/chart-data.js';
+import {asiaRanges, mergeSweeps, zoneInputs, dayStats, swingMarks, barsAt, closedPrefix, completePeriod, contiguous, marketRegime, swings, terminalBars, trueRange, utcDay, utcWeek, wilder} from '../src/chart-data.js';
 import {getBinanceHistory} from './binance.js';
 import {createChartFeed, getKrakenHistory} from './chart-feed.js';
 import {setupChartTools} from './chart-tools.js';
@@ -518,17 +518,15 @@ import './workspace.css';
   }
   function sessions(B, sec) {
     if (sec > 3600) return null;
-    var boxes = [], asia = [], lon = [], ny = [], cur = null;
+    var asia = [], lon = [], ny = [];
     for (var i = 0; i < B.length; i++) {
-      var t = B[i].t, um = Math.floor(t / 60) % 1440, day = tradingDay(t);
+      var t = B[i].t, um = Math.floor(t / 60) % 1440;
       var a = um < 360;
       var lm = FMT_LON ? zoneMin(FMT_LON, 'L', t) : -1, nm = FMT_NY ? zoneMin(FMT_NY, 'N', t) : -1;
       asia.push(a); lon.push(lm >= 480 && lm < 1020); ny.push(nm >= 480 && nm < 1020);
-      if (!a) continue;
-      if (cur && cur.day === day && cur.to === i - 1 && t - B[i - 1].t === sec) { cur.to = i; if (B[i].h > cur.hi) cur.hi = B[i].h; if (B[i].l < cur.lo) cur.lo = B[i].l; }
-      else { cur = { from: i, to: i, hi: B[i].h, lo: B[i].l, day: day }; boxes.push(cur); }
     }
-    return { boxes: boxes, asia: asia, lon: lon, ny: ny, last: boxes[boxes.length - 1] || null };
+    const ranges = asiaRanges(B, sec, S.demo ? [] : S.bars['5m']);
+    return { ...ranges, asia, lon, ny };
   }
   // Classic floor pivots. The period follows the chart like TradingView's "Auto" setting: daily pivots up
   // to 15m, weekly up to 4H and monthly on 1D, from complete UTC periods.
@@ -1003,10 +1001,11 @@ import './workspace.css';
     // swing, break, sweep, order block or gap cannot appear and vanish inside one candle. Indicators and the
     // rating still include the forming bar, which is shown as "live bar".
     var Bc = saBars(S.tf), forming = Bc.length !== B.length;
+    const zone = zoneInputs(Bc,I.atr);
     var sw = swings(Bc, sn, sec), st = structure(Bc, sw, sn, sec);
     var A = {
-      B: B, I: I, price: price, atr: atr, forming: forming, sw: sw, ms: st, sr: srZones(Bc, sw, atr, price), ob: orderBlocks(Bc, I.atr, sec), fvg: fvgs(Bc, I.atr, sec),
-      eq: equalLevels(Bc, sw, atr), fib: fib(B), liq: liqModel(Bc, price, sw), piv: pivotsFromDaily(saBars('1D'), (S.src === 'snapshot' ? S.snapAt : Date.now()) / 1000, sec), rating: rate(B, I)
+      B: B, I: I, price: price, atr: atr, forming: forming, sw: sw, ms: st, sr: zone ? srZones(Bc, sw, zone.atr, zone.price) : [], ob: orderBlocks(Bc, I.atr, sec), fvg: fvgs(Bc, I.atr, sec),
+      eq: zone ? equalLevels(Bc, sw, zone.atr) : [], fib: fib(B), liq: liqModel(Bc, price, sw), piv: pivotsFromDaily(saBars('1D'), (S.src === 'snapshot' ? S.snapAt : Date.now()) / 1000, sec), rating: rate(B, I)
     };
     const shapeKey = [S.rev[S.tf], Bc.length, Bc.at(-1)?.t].join(':');
     let cached = shapeCache.get(S.tf);
@@ -1025,7 +1024,7 @@ import './workspace.css';
     // structure() follows only the latest swing, so an older major high or low (a day's low, the start of the leg) is
     // forgotten once a newer swing forms; these keep it, and the chart marks a close or a wick through it.
     var snM = sn * 3, swM = swings(Bc, snM, sec);
-    A.msM = structure(Bc, swM, snM, sec); A.swpM = sweeps(Bc, swM, snM, sec);
+    A.msM = structure(Bc, swM, snM, sec); A.swp = mergeSweeps(A.swp, sweeps(Bc, swM, snM, sec));
 
     A.sess = sessions(B, sec);
     A.pools = pools(Bc, sw, price);
@@ -1040,7 +1039,7 @@ import './workspace.css';
     var Bc = saBars(k), L = Bc.at(-1); if (!L) return null;
     var key = [Bc.length, L.t, L.o, L.h, L.l, L.c, S.rev[k] || 0].join(':');
     if (zoneCache2[k] && zoneCache2[k].key === key) return zoneCache2[k].z;
-    var atrs = wilder(trueRange(Bc), 14), atr = atrs[atrs.length - 1] || (L.h - L.l) || 1;
+    const {atr} = zoneInputs(Bc,wilder(trueRange(Bc),14));
     var z = srZones(Bc, swings(Bc, TF[k].sec >= 86400 ? 3 : 4, TF[k].sec), atr, L.c).map(function (q) { return { top: q.top, bot: q.bot, mid: q.mid, hits: q.hits, tf: k }; });
     zoneCache2[k] = { key: key, z: z };
     return z;
@@ -1405,7 +1404,7 @@ import './workspace.css';
       // a mark off the visible chart gets no label; one at the edge keeps its label whole, slid inside
       // (never cut to "EEP" or "oCH" by the pane's border)
       if (x < 0 || x > W || y0 + h < 0 || y0 > H || w + 4 > W) return false;
-      if (!free(x0 - 2, y0 - 1, w + 4, h + 2)) { if (!force) return false; taken.push({ x: x0 - 2, y: y0 - 1, w: w + 4, h: h + 2 }); }
+      if (!free(x0 - 4, y0 - 2, w + 8, h + 4)) return false;
       var inVol = S.on.vol && y0 + h >= H * 0.86;   // over the volume bars
       if (wordPill) {
         ctx.fillStyle = wordPill; ctx.beginPath();
@@ -1425,6 +1424,14 @@ import './workspace.css';
     // the DOM legend sits over the top-left corner: keep canvas labels out from under it
     if (legendBox) taken.push(legendBox);
     if (btnBox) taken.push(btnBox);
+    // Native price tags extend into the canvas from the price scale.
+    for (const [price, title] of [[A.price, 'Snapshot'], ...S.levels.map(p=>[p,levelInfo[p]?.label || ''])]) {
+      const y = Y(price);
+      if (y == null || !title) continue;
+      ctx.font = 'bold 13px ' + MONO;
+      const width = Math.ceil(ctx.measureText(title).width) + 16;
+      taken.push({x:W-width,y:y-13,w:width,h:26});
+    }
 
     // ---- lines, collecting labels for the right-hand column ----
     var profW = 0;
@@ -1443,10 +1450,10 @@ import './workspace.css';
     if (S.on.sess && A.sess && A.sess.last) {
       var as = A.sess.last;
       var ad = new Date(B[as.from].t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-      var live = A.forming && as.to >= B.length - 1;
+      var live = as.forming;
       [['Asia H ' + (live ? '(forming)' : ad), as.hi], ['Asia L ' + (live ? '(forming)' : ad), as.lo]].forEach(function (d) {
         var y = hline(d[1], as.from, rgba(C.muted, 0.55), [5, 4]);
-        if (y != null) right.push({ y: y, pr: 1, text: d[0] + ' ' + fmt(d[1]), short: d[0].slice(0, 6) + ' ' + fmt(d[1]), color: C.muted, key:'asia', price:d[1], start:X(as.from) });
+        if (y != null) right.push({ y: y, pr: 1, text: d[0] + ' ' + fmt(d[1]), short: d[0].slice(0, 6) + (live ? " (forming) " : " ") + fmt(d[1]), color: C.muted, key:'asia', price:d[1], start:X(as.from) });
       });
     }
     if (S.on.piv && A.piv) {
@@ -1535,7 +1542,7 @@ import './workspace.css';
     // a break: green up, red down. CHoCH (the first break against the trend) is a solid line with its name on a filled
     // tag; BOS a dashed line and plain text. A break of a major swing (A.msM: an older high or low the latest swing no
     // longer tracks) is a thicker line marked Major; where it is the same break as the latest swing's it is drawn once.
-    // Breaks are drawn before sweeps and their label is never lost: with a sweep or another label in the way it moves
+    // Breaks are drawn before sweeps and try alternate positions: with a sweep or another label in the way it moves
     // along its line or to the other side, and last of all is written on a backdrop (chart review 10 Dec 2026: a BOS
     // one candle after a SWEEP of the same swing showed only SWEEP, so a close through read as a rejection).
     if (S.on.ms) {
@@ -1554,16 +1561,16 @@ import './workspace.css';
           [0.5, 0.75, 0.25].forEach(function (k) { spots.push([x0 + (x1 - x0) * k, -side]); });
           wordPill = ch ? col : null;
           var put = spots.some(function (sp) { return word(t, sp[0], y + sp[1] * gap, col, 'center', sp[1] > 0 ? 'top' : 'bottom', f, key); });
-          if (!put) word(t, spots[0][0], y + side * gap, col, 'center', side > 0 ? 'top' : 'bottom', f, key, true);
+          if (!put) {
+            const mid = (Math.max(0,x0)+Math.min(W,x1))/2;
+            [side,-side].some(d => word(t, mid, y+d*(gap+15), col, 'center', d>0?'top':'bottom', f, key, true));
+          }
           wordPill = null;
         });
     }
     // sweeps of the latest swings and of the major ones (the same sweep once)
     if (S.on.swp) {
-      var seenSw = {}, allSw = A.swp.slice();
-      A.swp.forEach(function (s) { seenSw[s.i + ':' + s.p] = 1; });
-      A.swpM.slice(-6).forEach(function (s) { if (!seenSw[s.i + ':' + s.p]) allSw.push(s); });
-      allSw.forEach(function (s) {
+      A.swp.forEach(function (s) {
         if (s.i < vr.from - 2 || s.i > vr.to + 2) return;
         var x = X(s.i), x0 = X(s.from), y = Y(s.p), ye = Y(s.ext); if (x == null || x0 == null || y == null || ye == null) return;
         var col = C.liq, up = s.side === 'buy';
@@ -1629,7 +1636,7 @@ import './workspace.css';
           }
         }
       }
-      // no free room anywhere: the short name (kind and arrow) still goes on, where it covers the fewest other labels
+      // try a compact label in remaining space
       var sw = ctx.measureText(short).width, cands = [x0], best = null;
       if (xr != null && xr > x && xr + sw < W - 2) cands.unshift(xr);
       for (xx = Math.min(W - sw - 4, xr != null ? xr - 14 : W); xx > x0 && cands.length < 40; xx -= 14) cands.push(xx);
@@ -2063,7 +2070,7 @@ import './workspace.css';
     A.ob.forEach(function (o) { add((o.top + o.bot) / 2, o.dir === 1 ? 'Bull order block' : 'Bear order block', o.dir === 1 ? C.bull : C.bear); });
     A.fvg.forEach(function (g) { add((g.top + g.bot) / 2, g.dir === 1 ? 'Fair value gap ↑' : 'Fair value gap ↓', g.dir === 1 ? C.bull : C.bear); });
     if (A.sess && A.sess.last) {
-      var asd = new Date(A.B[A.sess.last.from].t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      var asd = A.sess.last.forming ? 'forming' : new Date(A.sess.last.start * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       add(A.sess.last.hi, 'Asia high · ' + asd, C.muted); add(A.sess.last.lo, 'Asia low · ' + asd, C.muted);
     }
     S.levels.forEach(function (q) { add(q, levelInfo[q]?.label || 'My level', C['gold-soft']); });
@@ -2117,7 +2124,7 @@ import './workspace.css';
     A.pools.below.forEach(function (s) { pl += poolRow(s, 'sell'); });
     $('pools').innerHTML = pl || '<div class="empty">No untaken swing highs or lows in the loaded range.</div>';
 
-    var rec = A.swp.slice(-6).reverse();
+    var rec = A.swp.slice().reverse();
     $('sweeps').innerHTML = rec.length ? '<div class="tbl-wrap"><table><tbody>' + rec.map(function (s) {
       return '<tr><td class="num">' + dayTime(B[s.i].t * 1000) + '</td><td class="' + (s.side === 'buy' ? 'neg' : 'pos') + '">' + (s.side === 'buy' ? 'Highs swept' : 'Lows swept') +
         '</td><td class="r num">' + fmt(s.p) + '</td><td class="r num" style="color:' + C.muted + '">' + (s.side === 'buy' ? '+' : '−') + fmt(Math.abs(s.ext - s.p)) + '</td></tr>';

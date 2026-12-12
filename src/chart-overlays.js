@@ -3,20 +3,15 @@ import {PAT_TEXT} from './chart-patterns.js';
 
 // Responsive layer sets adapted from the Gold Terminal's Smart view.
 const desktop = {
-  minute:['sr','conf','piv','sess','swp','ms','rsi','setups'],
+  minute:['sr','conf','piv','sess','swp','ms','ob','fvg','rsi','setups'],
   intraday:['sr','conf','piv','sess','swp','eq','ms','ob','fvg','rsi','setups'],
   mid:['sr','conf','piv','swp','eq','ms','ob','fvg','rsi','setups'],
   swing:['sr','conf','piv','eq','ms','ob','fvg','rsi','setups']
 };
-const phone = {
-  minute:['sr','conf','piv','swp','rsi','setups'],
-  intraday:['sr','conf','piv','swp','eq','ob','fvg','rsi','setups'],
-  mid:['sr','conf','piv','eq','ms','ob','fvg','rsi','setups'],
-  swing:desktop.swing
-};
 export function smartLayers(frame,narrow,history){
   const group=frame==='1m'?'minute':frame==='1H'||frame==='30m'?'mid':frame==='4H'||frame==='1D'?'swing':'intraday';
-  const suggested=(narrow?phone:desktop)[group];
+  // Keep the same analysis on phones. Density is handled by the renderer.
+  const suggested=desktop[group];
   const layers=frame==='1D'?suggested.filter(layer=>layer!=='conf'):suggested;
   return history?[...layers,'seth']:layers;
 }

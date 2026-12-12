@@ -96,3 +96,44 @@ export function dayStats(bars, now, range) {
     low:Math.min(trades?.low ?? Infinity,...current.map(bar => bar.l))
   };
 }
+
+// Only a continuous range starting at midnight UTC can represent Asia.
+export function asiaRanges(bars, step, five = []) {
+  const boxes = [];
+  const last = bars.at(-1);
+  if (!last) return {boxes, last:null};
+  const today = utcDay(last.t) * 86400;
+  for (let from = 0; from < bars.length; from++) {
+    const start = bars[from].t;
+    if (start % 86400 !== 0) continue;
+    const count = Math.min(21600 / step, bars.length - from);
+    const to = from + count - 1;
+    const part = bars.slice(from, to + 1);
+    if (!part.every((b,i) => b.t === start + i * step && (!b.open || from+i === bars.length-1))) continue;
+    const forming = count * step < 21600 || !!bars[to].open;
+    boxes.push({from,to,start,forming,hi:Math.max(...part.map(b=>b.h)),lo:Math.min(...part.map(b=>b.l))});
+  }
+  let range = boxes.at(-1);
+  if (range?.start !== today) {
+    range = null;
+    if (step === 60 && last.t >= today + 21600) {
+      const part = five.filter(b=>b.t >= today && b.t < today+21600);
+      if (completePeriod(part,today,today+21600,300)) {
+        range = {start:today,from:bars.findIndex(b=>b.t>=today),forming:false,
+          hi:Math.max(...part.map(b=>b.h)),lo:Math.min(...part.map(b=>b.l))};
+      }
+    }
+  }
+  return {boxes,last:range};
+}
+
+export function mergeSweeps(minor, major) {
+  const unique = new Map();
+  for (const s of [...minor,...major]) unique.set([s.i,s.side,s.p].join(':'),s);
+  return [...unique.values()].sort((a,b)=>a.i-b.i);
+}
+
+export function zoneInputs(closed, atr) {
+  const last = closed.at(-1);
+  return last && {price:last.c,atr:atr[closed.length-1] || (last.h-last.l) || 1};
+}
