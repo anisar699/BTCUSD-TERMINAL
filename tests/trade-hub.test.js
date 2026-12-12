@@ -15,6 +15,7 @@ const turn=()=>new Promise(r=>setImmediate(r));
 test('one Kraken subscription fans out fresh, unique BTC/USD trades and shuts down when idle',async t=>{
   t.mock.timers.enable({apis:['Date','setInterval','setTimeout'],now:1800000000000});
   const upstream=new Socket(),a=new Socket(),b=new Socket(),hub=new TradeHub();
+  hub.poll=async()=>{};
   const calls=t.mock.method(globalThis,'fetch',async()=>({status:101,webSocket:upstream}));
   hub.join(a);hub.join(b);await turn();
   assert.equal(calls.mock.callCount(),1);
@@ -31,6 +32,7 @@ test('one Kraken subscription fans out fresh, unique BTC/USD trades and shuts do
 test('hub honors upstream Retry-After, uses backup, and ignores a retired socket',async t=>{
   t.mock.timers.enable({apis:['Date','setInterval','setTimeout'],now:1800000000000});
   const upstream=new Socket(),hub=new TradeHub(),client=new Socket(),urls=[];
+  hub.poll=async()=>{};
   t.mock.method(globalThis,'fetch',async url=>{
     urls.push(url);
     return urls.length===1?new Response('',{status:429,headers:{'retry-after':'300'}}):{status:101,webSocket:upstream};
@@ -57,4 +59,23 @@ test('hub route checks market access and origin, and forwards no browser credent
   assert.equal((await worker.fetch(req('https://other.test'),env)).status,403);
   assert.equal((await worker.fetch(new Request(url),env)).status,426);
   assert.equal(await (await worker.fetch(req('https://example.test'),env)).text(),'fixture');
+});
+
+test('shared REST backup stays marked poll and cannot suppress a later genuine stream update',async t=>{
+  const hub=new TradeHub(),client=new Socket();
+  hub.clients.add(client);
+  const trade={symbol:'BTC/USD',price:50100,qty:1,timestamp:new Date().toISOString(),trade_id:25};
+  t.mock.method(globalThis,'fetch',async()=>Response.json({error:[],result:{XXBTZUSD:[
+    ['50100','1',Date.parse(trade.timestamp)/1000,'b','m','',25]
+  ]}}));
+  await hub.poll();await hub.poll();
+  assert.equal(client.sent.length,1);
+  assert.equal(client.sent[0].transport,'poll');
+  assert.equal(client.sent[0].type,'poll');
+  assert.deepEqual(client.sent[0].data,[trade]);
+  hub.socket=new Socket();
+  hub.receive(hub.socket,JSON.stringify({channel:'trade',type:'update',data:[trade]}));
+  assert.equal(client.sent.length,2);
+  assert.equal(client.sent[1].transport,undefined);
+  assert.deepEqual(client.sent[1].data,[trade]);
 });

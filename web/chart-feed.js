@@ -136,6 +136,18 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     try { ws.close(); } catch {}
   }
 
+  function receiveRelay(event) {
+    try {
+      const message = JSON.parse(event.data);
+      if (message.transport === 'poll' && message.type === 'poll') {
+        message.type = 'update';
+        if (streamingTrades(now())) return;
+        if (readTradeBatch(message,now()).length) lastPoll = now();
+        consume(message,'poll');
+      } else consume(message,'relay');
+    } catch {}
+  }
+
   function failShared(ws) {
     if (relay !== ws) return;
     closeRelay();
@@ -158,7 +170,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
         ws.onmessage = event => {
           if (relay !== ws || !ready()) return;
           relayActivity = now();
-          try { consume(JSON.parse(event.data),'relay'); } catch {}
+          receiveRelay(event);
         };
         ws.onerror = ws.onclose = () => failShared(ws);
         return;
@@ -171,7 +183,7 @@ export function createKrakenChartFeed({onView, onAccess, onTrade, preferRelay, m
     relay = source;
     source.onmessage = (event) => {
       if (relay !== source || !ready()) return;
-      try { consume(JSON.parse(event.data), 'relay'); } catch {}
+      receiveRelay(event);
     };
     source.addEventListener('relay-unavailable', event => {
       if (relay !== source) return;

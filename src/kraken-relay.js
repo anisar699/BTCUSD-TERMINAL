@@ -113,9 +113,10 @@ export async function relayKrakenTrades(request,{fetcher=fetch,lifetime=115_000,
         if(typeof e.data!=='string'||e.data.length>128_000)return;
         try{
           const x=JSON.parse(e.data);
-          if(x.channel==='trade'&&x.type==='update'&&Array.isArray(x.data)&&x.data.length>0){
+          const polled=shared&&x.type==='poll'&&x.transport==='poll';
+          if(x.channel==='trade'&&(x.type==='update'||polled)&&Array.isArray(x.data)&&x.data.length>0){
             const data=x.data.filter(y=>y?.symbol==='BTC/USD');
-            if(data.length)push('data: '+JSON.stringify({channel:'trade',type:'update',data})+'\n\n');
+            if(data.length)push('data: '+JSON.stringify({channel:'trade',type:x.type,data,...(polled?{transport:'poll'}:{})})+'\n\n');
           }else if(x.method==='subscribe'&&x.success===false)cleanup();
         }catch{}
       });
