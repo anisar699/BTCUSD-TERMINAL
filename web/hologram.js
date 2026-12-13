@@ -24,13 +24,13 @@ export function project(root,image){
     clearTimeout(timer);
     if(!visible||document.hidden||context.isContextLost())return;
     const t=reduced.matches?0:performance.now()/1100;
-    coin.rotation.set(.05,-.42+.28*Math.sin(t),-.24);
+    coin.rotation.set(.05,-.43+.22*Math.sin(t),-.24);
     coin.position.y=.04*Math.sin(t*2);
     renderer.render(scene,camera);
-    if(!canvas.isConnected)root.replaceChildren(canvas);
+    if(!canvas.isConnected)image.replaceWith(canvas);
     if(!reduced.matches)timer=setTimeout(frame,66);
   }
-  canvas.addEventListener('webglcontextlost',()=>root.replaceChildren(image));
+  canvas.addEventListener('webglcontextlost',()=>canvas.replaceWith(image));
   canvas.addEventListener('webglcontextrestored',frame);
   reduced.addEventListener('change',frame);
   document.addEventListener('visibilitychange',frame);

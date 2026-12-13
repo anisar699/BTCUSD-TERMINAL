@@ -22,7 +22,26 @@
     <a data-account-feature class="profile" href="/account" aria-label="Account"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0Z"/></svg></a>
   </div>
   <header class="hdr">
-    <div id="projection" aria-hidden="true"></div>
+    <div id="projection" aria-hidden="true">
+      <svg viewBox="0 0 400 200" preserveAspectRatio="none">
+        <defs>
+          <radialGradient id="beam"><stop stop-color="#c8ffff"/><stop offset=".16" stop-color="#05dfff"/><stop offset="1" stop-color="#008aff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="light" x2="0" y2="1"><stop stop-color="#009dff" stop-opacity="0"/><stop offset="1" stop-color="#00dfff" stop-opacity=".65"/></linearGradient>
+        </defs>
+        <g transform="translate(200 164)" fill="none" stroke="#00baff">
+          <ellipse rx="197" ry="33" opacity=".35"/>
+          <ellipse rx="171" ry="29" stroke-dasharray="1 5" stroke-width="2"/>
+          <ellipse rx="142" ry="25" stroke-dasharray="99 11 30 8" stroke-width="1.6"/>
+          <ellipse rx="117" ry="20" opacity=".7"/>
+          <ellipse rx="96" ry="16" stroke="#6effff" stroke-dasharray="44 10 15 2" stroke-width="2"/>
+          <ellipse rx="76" ry="13" stroke-width="3"/>
+          <ellipse rx="60" ry="10" stroke="#8fffff"/>
+        </g>
+        <path fill="url(#light)" d="M110 66 L290 66 233 165 167 165Z"/>
+        <ellipse cx="200" cy="164" rx="130" ry="14" fill="url(#beam)"/>
+        <ellipse cx="200" cy="164" rx="42" ry="26" fill="url(#beam)"/>
+      </svg>
+    </div>
     <div class="inst">
       <div class="au" aria-hidden="true">₿</div>
       <div>
@@ -110,6 +129,7 @@
           <section id="book" hidden>
             <h2>Market depth <small id="bookTime"></small></h2>
             <canvas width="760" height="190" aria-label="Order sizes in BTC, bids on the left and asks on the right"></canvas>
+            <div id="balance" hidden title="Share of BTC in the top 20 levels on each side"><span></span><small>20 levels</small><span></span></div>
             <div id="bookRows"></div>
           </section>
           <section class="sec">
