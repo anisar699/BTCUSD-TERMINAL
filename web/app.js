@@ -11,6 +11,8 @@ import {createChartFeed, getKrakenHistory} from './chart-feed.js';
 import {setupChartTools} from './chart-tools.js';
 import './style.css';
 import './workspace.css';
+import './quantum.css';
+import {mountQuantum} from './quantum.js';
 
 (function () {
   'use strict';
@@ -84,6 +86,7 @@ import './workspace.css';
   const exchange = isDemo || selected === 'kraken' ? 'kraken' : 'binance';
   const binance = exchange === 'binance';
   const pair = binance ? 'BTC/USDT' : 'BTC/USD';
+  queueMicrotask(() => mountQuantum(isDemo ? null : exchange));
   const assetCode = pair.replace('/', '');
   const venue = binance ? 'Binance' : 'Kraken';
   const money = binance ? 'USDT ' : '$';

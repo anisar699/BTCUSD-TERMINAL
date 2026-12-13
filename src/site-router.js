@@ -97,8 +97,8 @@ export function createSiteWorker({asset,auth}){
       if(auth&&path==='/terminal'&&publicMarket(env))responseHeaders.set('x-btc-public-market','true');
       if(file==='/index.html'&&path!=='/demo'){
         const relay=auth&&env.BTC_STREAM&&path==='/terminal'&&url.protocol==='https:'?' wss://'+url.host:'';
-        const binance=' https://data-api.binance.vision wss://data-stream.binance.vision wss://stream.binance.com';
-        responseHeaders.set('content-security-policy',headers['content-security-policy'].replace("connect-src 'self'", "connect-src 'self'"+relay+binance));
+        const marketOrigins=' https://api.kraken.com/0/public/Depth https://data-api.binance.vision wss://data-stream.binance.vision wss://stream.binance.com';
+        responseHeaders.set('content-security-policy',headers['content-security-policy'].replace("connect-src 'self'", "connect-src 'self'"+relay+marketOrigins));
       }
       responseHeaders.set('cache-control',file.startsWith('/assets/')?'private, max-age=86400, immutable':'private, no-store');
       let body=req.method==='HEAD'?null:response.body;
