@@ -5,3 +5,7 @@ The public btcusd-terminal Worker served version `85182d04-d08f-4cd3-bb34-d959da
 If requested, use Workers deployment rollback to that version when retained and compatible with current bindings. For a durable source rollback, revert the Quantum release commit on cloudflare-staging, test, and deploy with the existing guest build trigger. Preserve later unrelated commits. Verify /terminal and /demo. No migrations, database restore, payment changes or force push are needed.
 
 The first Cyber Quantum release is also retained at tag `rollback/quantum-v1-2004f14`, Worker version `5a3e4ec4-48cc-4cb9-8578-ab4a878949b0`. Reverting only the visual polish restores this first Quantum release. Use the pre-Quantum tag above to return to the original design.
+
+Cyber Quantum V2 is saved as `rollback/quantum-v2-de64b9c` on `de64b9cb2fd4f5a190184b3e849972b9415e987e`, Worker version `805c2877-850a-4af4-af59-eb7d450041ec`. This is the default target if asked to return from Obsidian Gold to Quantum. Revert the Obsidian release on the deployment branch, preserving subsequent changes, or use the retained Worker version for immediate rollback. Release tags identify the full source trees, including dependencies and assets.
+
+Obsidian Gold v1 uses the release tag `design/obsidian-gold-v1`. Each subsequent design should have its own immutable Git tag after testing. Before changing a live design, record the active Cloudflare version and the exact source tag. Keep the tags even after a rollback. No account or payment data belongs in the source backup.

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#030d1d">
+  <meta name="theme-color" content="#0b0a08">
   <meta name="description" content="Binance BTC/USDT and Kraken BTC/USD spot chart with market structure, multi-timeframe indicators and replay.">
   <link rel="icon" href="/btc.svg" type="image/svg+xml">
   <title>BTC/USD Terminal</title>
@@ -23,24 +23,7 @@
   </div>
   <header class="hdr">
     <div id="projection" aria-hidden="true">
-      <svg viewBox="0 0 400 200" preserveAspectRatio="none">
-        <defs>
-          <radialGradient id="beam"><stop stop-color="#c8ffff"/><stop offset=".16" stop-color="#05dfff"/><stop offset="1" stop-color="#008aff" stop-opacity="0"/></radialGradient>
-          <linearGradient id="light" x2="0" y2="1"><stop stop-color="#009dff" stop-opacity="0"/><stop offset="1" stop-color="#00dfff" stop-opacity=".65"/></linearGradient>
-        </defs>
-        <g transform="translate(200 164)" fill="none" stroke="#00baff">
-          <ellipse rx="197" ry="33" opacity=".35"/>
-          <ellipse rx="171" ry="29" stroke-dasharray="1 5" stroke-width="2"/>
-          <ellipse rx="142" ry="25" stroke-dasharray="99 11 30 8" stroke-width="1.6"/>
-          <ellipse rx="117" ry="20" opacity=".7"/>
-          <ellipse rx="96" ry="16" stroke="#6effff" stroke-dasharray="44 10 15 2" stroke-width="2"/>
-          <ellipse rx="76" ry="13" stroke-width="3"/>
-          <ellipse rx="60" ry="10" stroke="#8fffff"/>
-        </g>
-        <path fill="url(#light)" d="M110 66 L290 66 233 165 167 165Z"/>
-        <ellipse cx="200" cy="164" rx="130" ry="14" fill="url(#beam)"/>
-        <ellipse cx="200" cy="164" rx="42" ry="26" fill="url(#beam)"/>
-      </svg>
+      <div class="plinth"></div>
     </div>
     <div class="inst">
       <div class="au" aria-hidden="true">₿</div>
@@ -126,6 +109,22 @@
       <div class="panes">
         <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview">
           <div id="projector"></div>
+          <section class="gold-summary">
+            <h2>Market Overview <small id="goldSource"></small></h2>
+            <dl id="goldStats">
+              <div><dt>UTC day high</dt><dd id="goldHigh">—</dd></div>
+              <div><dt>UTC day low</dt><dd id="goldLow">—</dd></div>
+              <div><dt>Day change</dt><dd id="goldChange">—</dd></div>
+            </dl>
+            <h2>Key Levels <small id="goldFrame"></small></h2>
+            <dl id="goldLevels">
+              <div><dt>Resistance 2</dt><dd id="goldR2">—</dd></div>
+              <div><dt>Resistance 1</dt><dd id="goldR1">—</dd></div>
+              <div><dt>Current</dt><dd id="goldPrice">—</dd></div>
+              <div><dt>Support 1</dt><dd id="goldS1">—</dd></div>
+              <div><dt>Support 2</dt><dd id="goldS2">—</dd></div>
+            </dl>
+          </section>
           <section id="book" hidden>
             <h2>Market depth <small id="bookTime"></small></h2>
             <canvas width="760" height="190" aria-label="Order sizes in BTC, bids on the left and asks on the right"></canvas>

@@ -5,13 +5,13 @@ function face() {
   const c=image.getContext('2d');
   c.translate(256,256);
   const glow=c.createRadialGradient(-70,-110,0,0,0,255);
-  glow.addColorStop(0,'#0061a8');glow.addColorStop(.68,'#01173f');
-  glow.addColorStop(.92,'#0076cd');glow.addColorStop(1,'#00daff');
+  glow.addColorStop(0,'#68400e');glow.addColorStop(.68,'#130b02');
+  glow.addColorStop(.92,'#a16b1d');glow.addColorStop(1,'#ffed9c');
   c.arc(0,0,254,0,Math.PI*2);c.fillStyle=glow;c.fill();c.clip();
   const metal=c.createLinearGradient(-180,-180,160,180);
-  for(const [at,col] of [[0,'#e6ffff'],[.18,'#18cdff'],[.42,'#009bff'],[.6,'#baffff'],[.78,'#14bfff'],[1,'#006dce']])metal.addColorStop(at,col);
+  for(const [at,col] of [[0,'#fffadf'],[.18,'#f9ba3f'],[.42,'#b46c13'],[.6,'#fff2ad'],[.78,'#ffca56'],[1,'#9e5d14']])metal.addColorStop(at,col);
   c.save();
-  c.strokeStyle='#19bbff70';
+  c.strokeStyle='#c889252b';
   for(let i=-256;i<=256;i+=18){
     c.beginPath();c.moveTo(-256,i);c.lineTo(256,i);c.moveTo(i,-256);c.lineTo(i,256);c.stroke();
   }
@@ -19,26 +19,36 @@ function face() {
   for(let i=0;i<64;i++){
     c.rotate(Math.PI/32);
     const stop=138+(i*13%49);
-    c.strokeStyle='#32cfff';c.lineWidth=2;
+    c.strokeStyle='#ebb14d';c.lineWidth=2;
     c.beginPath();c.moveTo(205,0);c.lineTo(stop+12,0);c.lineTo(stop,9);c.stroke();
-    c.beginPath();c.arc(stop,9,3,0,Math.PI*2);c.fillStyle='#7bffff';c.fill();
+    c.beginPath();c.arc(stop,9,3,0,Math.PI*2);c.fillStyle='#ffe193';c.fill();
   }
   c.restore();
   for(const r of [250,241,217,207,194]){
     c.strokeStyle=metal;c.lineWidth=r===250?9:3;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
   }
+  c.save();
+  c.strokeStyle='#1d0e02';c.lineWidth=33;c.beginPath();c.arc(0,0,220,0,Math.PI*2);c.stroke();
+  c.fillStyle=metal;c.textAlign='center';c.textBaseline='middle';c.font='bold 24px Georgia,serif';
+  for(const [title,step,sign] of [['BITCOIN',.134,1],['BITCOIN  •  DIGITAL CURRENCY',.093,-1]]){
+    [...title].forEach((letter,i)=>{
+      c.save();c.rotate(sign*(i-(title.length-1)/2)*step);
+      c.fillText(letter,0,-sign*219);c.restore();
+    });
+  }
+  c.restore();
   for(let i=0;i<120;i++){
-    c.rotate(Math.PI/60);c.fillStyle='#73edff';c.fillRect(221,0,i%5?9:16,4);
+    c.rotate(Math.PI/60);c.fillStyle='#ffd47c';if(Math.abs(Math.sin((i+1)*Math.PI/60))<.22)c.fillRect(208,0,21,4);
   }
   // Raised, bevelled Bitcoin mark with the double stems cut into the die.
   const mark=new Path2D('M-104 -112 H-60 V-155 H-35 V-112 H-10 V-155 H16 V-111 C102 -109 120 -34 71 -6 C137 11 118 109 16 112 V155 H-10 V113 H-35 V155 H-60 V113 H-107 L-100 80 H-78 Q-67 80 -67 66 V-68 Q-67 -80 -82 -80 H-104 Z M-20 -79 V-19 C63 -13 63 -83 -20 -79 Z M-20 10 V78 C79 86 79 4 -20 10 Z');
-  c.shadowBlur=24;c.shadowColor='#00baff';c.lineJoin='round';
-  c.lineWidth=12;c.strokeStyle='#01102b';c.stroke(mark);
+  c.shadowBlur=24;c.shadowColor='#ffb737';c.lineJoin='round';
+  c.lineWidth=12;c.strokeStyle='#160b02';c.stroke(mark);
   c.shadowBlur=0;
-  for(let d=10;d>0;d--){c.save();c.translate(-d,d);c.fillStyle='#0257a0';c.fill(mark,'evenodd');c.restore();}
-  c.fillStyle=metal;c.fill(mark,'evenodd');c.strokeStyle='#aaffff';c.lineWidth=3;c.stroke(mark);
-  c.clip(mark,'evenodd');c.strokeStyle='#03588888';c.lineWidth=1;
-  for(let i=-160;i<160;i+=11){
+  for(let d=10;d>0;d--){c.save();c.translate(-d,d);c.fillStyle='#864401';c.fill(mark,'evenodd');c.restore();}
+  c.fillStyle=metal;c.fill(mark,'evenodd');c.strokeStyle='#fff5bd';c.lineWidth=3;c.stroke(mark);
+  c.clip(mark,'evenodd');c.strokeStyle='#71430e44';c.lineWidth=1;
+  for(let i=-160;i<160;i+=5){
     c.beginPath();c.moveTo(-160,i);c.lineTo(160,i);c.moveTo(i,-160);c.lineTo(i,160);c.stroke();
   }
   return image;
@@ -85,7 +95,7 @@ function depth(panel,venue){
       return .56*h+.22*(heights[Math.max(low,i-1)]+heights[Math.min(high,i+1)]);
     });
     const sky=ctx.createLinearGradient(0,0,0,190);
-    sky.addColorStop(0,'#00baff44');sky.addColorStop(1,'#0067ff00');
+    sky.addColorStop(0,'#ffb73744');sky.addColorStop(1,'#99520000');
     let previous;
     for(let j=0;j<=14;j++){
       const coords=points.map((height,i)=>[
@@ -98,7 +108,7 @@ function depth(panel,venue){
         path.quadraticCurveTo(x,y,(x+nx)/2,(y+ny)/2);
       }
       path.lineTo(...coords.at(-1));
-      ctx.lineWidth=j===0?3:1.6;ctx.strokeStyle=j===0?'#68faff':'#009effba';ctx.stroke(path);
+      ctx.lineWidth=j===0?3:1.6;ctx.strokeStyle=j===0?'#ffe7a4':'#d49437ba';ctx.stroke(path);
       if(!j){path.lineTo(760,190);path.lineTo(0,190);ctx.fillStyle=sky;ctx.fill(path);}
       if(previous){
         ctx.beginPath();
@@ -107,7 +117,7 @@ function depth(panel,venue){
           const smooth=(row,k)=>.75*row[k][1]+.125*((row[k-1]||row[k])[1]+(row[k+1]||row[k])[1]);
           ctx.moveTo(px,smooth(previous,i));ctx.lineTo(x,smooth(coords,i));
         });
-        ctx.strokeStyle='#1589ff99';ctx.lineWidth=1;ctx.stroke();
+        ctx.strokeStyle='#ca893799';ctx.lineWidth=1;ctx.stroke();
       }
       previous=coords;
     }
@@ -164,9 +174,9 @@ function depth(panel,venue){
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()}).observe(panel);
 }
 
-export function mountQuantum(venue){
+export function mountOverview(venue){
   const root=document.getElementById('projection'),image=face();
-  image.style.transform='perspective(320px) rotateY(-24deg) rotateZ(14deg)';
+  image.style.transform='perspective(320px) rotateY(-30deg) rotateZ(14deg)';
   root.append(image);
   const mobile=matchMedia('(max-width:1080px)');
   function place(){
@@ -176,6 +186,6 @@ export function mountQuantum(venue){
   place();mobile.addEventListener('change',place);
   if(venue)depth(document.getElementById('book'),venue);
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!navigator.connection?.saveData&&window.WebGL2RenderingContext){
-    import('./hologram.js').then(m=>m.project(root,image)).catch(()=>{/* keep the static coin */});
+    import('./medallion.js').then(m=>m.project(root,image)).catch(()=>{/* keep the static coin */});
   }
 }

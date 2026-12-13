@@ -11,8 +11,8 @@ import {createChartFeed, getKrakenHistory} from './chart-feed.js';
 import {setupChartTools} from './chart-tools.js';
 import './style.css';
 import './workspace.css';
-import './quantum.css';
-import {mountQuantum} from './quantum.js';
+import './obsidian.css';
+import {mountOverview} from './overview.js';
 
 (function () {
   'use strict';
@@ -86,7 +86,7 @@ import {mountQuantum} from './quantum.js';
   const exchange = isDemo || selected === 'kraken' ? 'kraken' : 'binance';
   const binance = exchange === 'binance';
   const pair = binance ? 'BTC/USDT' : 'BTC/USD';
-  queueMicrotask(() => mountQuantum(isDemo ? null : exchange));
+  queueMicrotask(() => mountOverview(isDemo ? null : exchange));
   const assetCode = pair.replace('/', '');
   const venue = binance ? 'Binance' : 'Kraken';
   const money = binance ? 'USDT ' : '$';
@@ -1908,7 +1908,7 @@ import {mountQuantum} from './quantum.js';
 
   function renderSide() {
     var A = S.A;
-    if (S.tab === 'overview') { renderBrief(); renderPatterns(); }
+    if (S.tab === 'overview') { renderGoldOverview(); renderBrief(); renderPatterns(); }
     if (!A) {
       ['gauge','votes','sigs','ladder','pockets','pools','sweeps'].forEach(id => put(id,''));
       put('verdict','—'); put('sumTf',S.tf); put('atrv','—');
@@ -2140,7 +2140,26 @@ import {mountQuantum} from './quantum.js';
     if (hdrFrame) return;
     hdrFrame = (window.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(function () { hdrFrame = 0; drawHeader(); });
   }
+  function renderGoldOverview() {
+    const t = S.tick;
+    const price = t?.mid;
+    const valid = Number.isFinite(price);
+    put('goldSource', isDemo ? S.demo?.label || 'Replay' : venue + ' Spot');
+    $('goldStats').hidden = isDemo;
+    put('goldFrame', S.tf);
+    put('goldHigh',fmt(t?.high));
+    put('goldLow',fmt(t?.low));
+    const pct = t?.pct;
+    const change = put('goldChange',Number.isFinite(pct) ? (pct > 0 ? '+' : '') + pct.toFixed(2)+'%' : '—');
+    change.className = pct > 0 ? 'pos' : pct < 0 ? 'neg' : '';
+    put('goldPrice',fmt(price));
+    const levels = valid && S.A ? srNear(S.tf,price,2) : null;
+    for (const side of ['S','R']) {
+      for (let i=0;i<2;i++) put('gold'+side+(i+1),fmt(levels?.[side][i]?.mid));
+    }
+  }
   function drawHeader() {
+    if (S.tab === 'overview') renderGoldOverview();
     var t = S.tick, pe = $('price'), prev = drawHeader.v;
     if (!Number.isFinite(t?.mid)) {
       ['price','bid','ask','spr','dh','dl'].forEach(id => put(id,'—'));
