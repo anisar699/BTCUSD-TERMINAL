@@ -48,7 +48,7 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
 .side{background:linear-gradient(140deg,#ffc95f08,transparent 50%),var(--frame);border-radius:10px}
 .tabs{padding:8px 6px;gap:3px}
 .tabs .tab{flex:1;padding:0 3px;height:34px;border:1px solid transparent;font-size:14px}
-#projection{position:relative;height:clamp(165px,22vh,254px);isolation:isolate;pointer-events:none;overflow:hidden;
+#projection{position:relative;height:clamp(78px,11vh,105px);isolation:isolate;pointer-events:none;overflow:hidden;
  background:radial-gradient(ellipse 48% 17% at 50% 91%,#c3863266,transparent),radial-gradient(ellipse 45% 80% at 50% 65%,#97632742,transparent)}
 #projection canvas{position:absolute;inset:0 0 auto;width:auto;height:88%;max-width:100%;margin:auto;filter:drop-shadow(0 7px 5px #0009) drop-shadow(0 0 12px #e8ac3824)}
 .plinth{position:absolute;left:16%;width:68%;height:13%;bottom:6%;border-radius:50% / 36%;box-shadow:0 8px 14px #0009;
@@ -162,10 +162,10 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
 @media(max-width:370px){.qstats dd{font-size:11px}.qstats dt{font-size:10px}.term-nav a{font-size:12px}}
 
 #intel {padding:16px 18px;border-bottom:1px solid var(--line);color:var(--sub);font:13px/1.55 Inter,sans-serif;font-variant-numeric:tabular-nums}
-#intel h2 {display:flex;align-items:center;justify-content:space-between;gap:6px;font:600 18px var(--serif);color:var(--gold-soft);letter-spacing:-.025em;text-transform:none;margin:0 0 12px}
-#intel h2:not(:first-child) {border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
-#intel small,#intel p {font:12px/1.45 Inter,sans-serif;letter-spacing:0;color:var(--muted)}
-#intel p {margin:7px 0 12px}
+:is(#intel,#futuresIntel) h2 {display:flex;align-items:center;justify-content:space-between;gap:6px;font:600 18px var(--serif);color:var(--gold-soft);letter-spacing:-.025em;text-transform:none;margin:0 0 12px}
+:is(#intel,#futuresIntel) h2:not(:first-child) {border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+:is(#intel,#futuresIntel) small,:is(#intel,#futuresIntel) p {font:12px/1.45 Inter,sans-serif;letter-spacing:0;color:var(--muted)}
+:is(#intel,#futuresIntel) p {margin:7px 0 12px}
 #intel select {background:var(--panel-2);color:var(--gold-soft);border:1px solid var(--line);border-radius:6px;font:12px Inter;padding:7px 3px}
 #intel input {accent-color:var(--gold);vertical-align:middle}
 #intel label {cursor:pointer}
@@ -180,26 +180,26 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
 .flowMeter div {background:var(--up);height:100%}
 #prints {font:12px/1.6 var(--font-mono)}
 
-#flowLab{padding:17px 16px;border-bottom:1px solid var(--line);font:13px/1.5 Inter,sans-serif;color:var(--sub);font-variant-numeric:tabular-nums;scroll-margin-top:12px}
-#flowLab .labTitle,#flowLab summary{font:600 18px var(--serif);color:var(--gold-soft)}
-#flowLab .labTitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:22px}
-#flowLab summary{cursor:pointer;padding:12px 0;font-size:16px}
-#flowLab summary::marker{color:var(--gold)}
-#flowLab details{border-top:1px solid var(--line)}
+.flow-lab{padding:17px 16px;border-bottom:1px solid var(--line);font:13px/1.5 Inter,sans-serif;color:var(--sub);font-variant-numeric:tabular-nums;scroll-margin-top:12px}
+.flow-lab .labTitle,.flow-lab summary{font:600 18px var(--serif);color:var(--gold-soft)}
+.flow-lab .labTitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:22px}
+.flow-lab summary{cursor:pointer;padding:12px 0;font-size:16px}
+.flow-lab summary::marker{color:var(--gold)}
+.flow-lab details{border-top:1px solid var(--line)}
 .labBody{padding-bottom:10px}
-#flowLab p,#flowLab small{font:12px/1.5 Inter,sans-serif;color:var(--muted);margin:7px 0}
-#flowLab select,#fixedBounds input{padding:6px 3px;color:var(--fg);font:12px Inter;background:var(--panel-2);border:1px solid var(--line);border-radius:6px}
-#flowLab input{accent-color:var(--gold)}
+.flow-lab p,.flow-lab small{font:12px/1.5 Inter,sans-serif;color:var(--muted);margin:7px 0}
+.flow-lab select,#fixedBounds input{padding:6px 3px;color:var(--fg);font:12px Inter;background:var(--panel-2);border:1px solid var(--line);border-radius:6px}
+.flow-lab input{accent-color:var(--gold)}
 #fixedBounds label{display:flex;justify-content:space-between;margin-top:6px}
 #depthFilm{display:block;width:100%;background:#0b0d11;border:1px solid var(--line-soft);border-radius:8px}
-#wallBid,#shortLiq,#flowLab .buy{color:var(--up)}
-#wallAsk,#longLiq,#flowLab .sell{color:var(--down)}
+#wallBid,#shortLiq,.flow-lab .buy{color:var(--up)}
+#wallAsk,#longLiq,.flow-lab .sell{color:var(--down)}
 #footprint,#profileRows{max-height:215px;overflow:auto}
-#flowLab .ladder{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;font:12px/2 var(--font-mono);border-bottom:1px solid var(--line-soft)}
-#flowLab .peak,#flowLab #valueArea{color:var(--gold);font-weight:600}
-#flowLab .band{display:grid;grid-template-columns:66px 1fr 75px;align-items:center;font:12px/1.9 var(--font-mono)}
-#flowLab .band i{display:block;height:9px;border-radius:2px}
-#flowLab .band span:last-child{text-align:right}
+.flow-lab .ladder{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;font:12px/2 var(--font-mono);border-bottom:1px solid var(--line-soft)}
+.flow-lab .peak,.flow-lab #valueArea{color:var(--gold);font-weight:600}
+.flow-lab .band{display:grid;grid-template-columns:66px 1fr 75px;align-items:center;font:12px/1.9 var(--font-mono)}
+.flow-lab .band i{display:block;height:9px;border-radius:2px}
+.flow-lab .band span:last-child{text-align:right}
 #liqReports,#liqClusters{font:12px/1.5 var(--font-mono)}
 
 #confirmation{margin:14px 0 17px;border-block:1px solid var(--line);padding:15px 0 5px;font:13px/1.5 Inter,sans-serif;color:var(--sub);font-variant-numeric:tabular-nums}
@@ -224,3 +224,28 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
 #confirmation input[type=checkbox]{accent-color:var(--gold);vertical-align:middle}
 #confirmation #cfRun{color:var(--bg);background:var(--gold);cursor:pointer;font-weight:600}
 #cfReport strong{display:block;color:var(--gold-soft);margin:12px 0 5px}
+
+/* Dedicated observed market activity. Keep the chart/liquidity panels independent. */
+.panes:has(#pane-flow:not([hidden])){overflow-anchor:none}
+.flow-shortcut:not([hidden]),.flow-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.flow-shortcut strong,.flow-shortcut small{display:block}
+.flow-shortcut small,.flow-heading small{color:var(--muted);font:12px/1.4 Inter,sans-serif}
+.flow-head{position:sticky;top:0;z-index:1;background:var(--frame);padding:12px 14px;border-bottom:1px solid var(--line)}
+.flow-heading h2{font:600 20px var(--serif);color:var(--gold-soft);margin:0 0 8px}
+.flow-heading small{margin-left:4px}
+.flow-views{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+.flow-views button{min-width:0;min-height:36px;justify-content:center}
+.flow-views [aria-selected="true"],#flowChartToggle[aria-pressed="true"]{border-color:var(--gold-deep);color:var(--gold-soft);background:var(--raise)}
+.flow-access{padding:10px 16px}
+.flow-lab:not(:has(details)){padding-bottom:8px}
+#flowChartToggle{margin-top:10px}
+#closeFlow{display:none}
+@media(max-width:760px){
+  body:not(.full) #pane-flow{position:fixed;z-index:20;inset:auto 0 0;max-height:min(54dvh,520px);
+    overflow:hidden;background:var(--frame);border:1px solid var(--line);border-radius:16px 16px 0 0;
+    box-shadow:0 -8px 24px #0008;padding-bottom:env(safe-area-inset-bottom)}
+  #pane-flow .flow-head{position:static;flex:none}
+  #pane-flow .flow-scroll{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+  #closeFlow{display:inline-flex;min-height:38px}
+  .side .tabs .tab{font-size:clamp(11px,3.2vw,13px);min-width:0;min-height:40px}
+}

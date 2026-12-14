@@ -56,7 +56,7 @@ function startGuide(){
     ['viewBtn','Smart view','Use Smart for layers that follow the selected timeframe. Save your own layers under My view.'],
     ['tfs','Seven timeframes','Choose 1m through 1D. Exchange OHLC confirms a completed candle.'],
     ['chart','Read drawings and overlays','Click or tap a line or label to see what it measures. Use Draw to add a price level.'],
-    ['tab-overview','Chart panels','Overview shows regime and indicators. Levels, Liquidity and Setups show the chart’s underlying measurements.']
+    ['tab-overview','Chart panels','Overview shows regime and indicators. Levels, Liquidity and Setups explain chart signals. In Market, Flow shows observed exchange activity.']
   ];
   let step=-1,focus;
   function clear(){if(step>=0)byId(steps[step][0]).classList.remove('guide-target');}

@@ -51,6 +51,9 @@ export function intelligence(now, notify, redraw) {
     meter('buyPct','sellPct','buyBar','Buy','Sell',buy,sell);
     set('tapeState','Taker volume · '+fmt(buy+sell,4)+' BTC observed in 60s'+
       (fresh ? '' : ' · '+(lastPrint?'Stale':'Waiting'))+(partial?' · Sampled':''));
+    set('flowShortcutValue', fresh && buy+sell > 0
+      ? 'Buy '+fmt(buy/(buy+sell)*100,0)+'% · Sell '+fmt(sell/(buy+sell)*100,0)+'% · 60s'+(partial?' · sampled':'')
+      : fresh ? 'No observed volume in 60s' : lastPrint ? 'Trade feed stale' : 'Waiting for observed trades');
     const list = prints.filter(t=>t.value>=minimum()).slice(0,4);
     const key = list.map(t=>t.id).join(',') || 'empty';
     if (key !== lastList) {
@@ -86,6 +89,8 @@ export function intelligence(now, notify, redraw) {
     enable(enabled) {
       active = enabled;
       byId('intel').hidden = !enabled;
+      byId('futuresIntel').hidden = !enabled;
+      if (!enabled) set('flowShortcutValue','Live data unavailable');
       if (!active) { controller?.abort(); controller = null; next = 0; }
       render();
     },

@@ -103,13 +103,14 @@
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" id="tab-overview" data-pane="overview" type="button">Overview</button>
         <button class="tab" role="tab" id="tab-levels" data-pane="levels" type="button">Levels</button>
+        <button class="tab" role="tab" id="tab-flow" data-pane="flow" aria-controls="pane-flow" type="button" hidden>Flow</button>
         <button class="tab" role="tab" id="tab-liquidity" data-pane="liquidity" type="button">Liquidity</button>
         <button class="tab" role="tab" id="tab-setups" data-pane="setups" type="button">Setups</button>
       </div>
       <div class="panes">
         <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview">
-          <div id="projector"></div>
           <section class="gold-summary">
+            <div id="projector" aria-hidden="true"></div>
             <h2>Market Overview <small id="goldSource"></small></h2>
             <dl id="goldStats">
               <div><dt>UTC day high</dt><dd id="goldHigh">—</dd></div>
@@ -125,96 +126,14 @@
               <div><dt>Support 2</dt><dd id="goldS2">—</dd></div>
             </dl>
           </section>
-          <section id="intel" hidden>
-            <h2>Spot order flow <small id="flowFrame"></small></h2>
-            <div class="flowGrid">
-              <div>Closed Δ · BTC<strong id="flowDelta">—</strong></div>
-              <div>CVD · BTC<strong id="flowCvd">—</strong></div>
-            </div>
-            <p id="flowRange"></p>
-            <div class="flowPair"><span id="buyPct"></span><span id="sellPct"></span></div>
-            <div class="flowMeter"><div id="buyBar"></div></div>
-            <p id="tapeState"></p>
-            <h2>Whale trades <select id="whaleMin" aria-label="Minimum trade in USDT">
-              <option value="50000">50K+ USDT</option><option value="100000">100K+ USDT</option>
-              <option value="500000">500K+ USDT</option><option value="1000000">1M+ USDT</option>
-            </select></h2>
-            <div id="prints"></div>
-            <p>UTC · side · price · value (USDT). Observed fills in the last hour, up to 200.</p>
-            <label><input type="checkbox" id="whaleToast"> On-screen alerts</label>
-            <p>Select View → Order flow for CVD, delta and whale bubbles.</p>
-            <h2>Futures <small>Binance BTCUSDT perpetual</small></h2>
-            <div class="flowPair">Open interest <b id="oiValue">—</b></div>
-            <div class="flowPair">Last funding <b id="fundingValue">—</b></div>
-            <div class="flowPair">Accounts L/S · 5m <b id="ratioValue">—</b></div>
-            <div class="flowPair"><span id="longPct"></span><span id="shortPct"></span></div>
-            <div class="flowMeter"><div id="longBar"></div></div>
-            <p id="futureState">Loading snapshots…</p>
+          <section class="sec" id="marketBrief">
+            <h2><span class="lbl">Market brief</span><span class="hint" id="briefAsOf"></span></h2>
+            <p class="caption" id="briefSummary">Waiting for a closed candle.</p>
+            <p class="caption" id="briefLevels" hidden></p>
           </section>
-          <section id="flowLab" hidden>
-            <div class="labTitle">Flow lab <small>BTC/USDT · Binance</small></div>
-            <details open>
-              <summary>Order book heatmap</summary>
-              <div class="labBody">
-                <canvas id="depthFilm" width="660" height="320" aria-label="Observed top 20 bid and ask levels over the last two minutes"></canvas>
-                <p id="filmStatus"></p>
-                <div id="wallBid"></div><div id="wallAsk"></div>
-                <p id="bookChange"></p>
-                <p>Green bids · red asks · brighter means larger. Size changes include fills. Orders can disappear.</p>
-              </div>
-            </details>
-            <details open>
-              <summary>Footprint &amp; profile</summary>
-              <div class="labBody">
-                <div class="flowPair"><label>Price step <select id="binSize"><option>5</option><option>10</option><option>25</option><option>50</option></select></label>
-                  <label>Bars <select id="footBars"><option value="0">Current</option><option value="1">Previous</option><option value="2">2 back</option></select></label></div>
-                <p id="footTime"></p>
-                <div class="ladder"><span>Sell BTC</span><span>Price</span><span>Buy BTC</span></div>
-                <div id="footprint"></div>
-                <p>▲ / ▼ 3× imbalance · A possible absorption. Prices are bin floors in USDT.</p>
-                <div class="flowPair"><label>Volume profile <select id="rangeMode"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option><option value="3600">1 hour</option><option value="fixed">Fixed UTC</option></select></label></div>
-                <div id="fixedBounds" hidden>
-                  <label>From <input type="time" step="1" id="labFrom"></label>
-                  <label>To <input type="time" step="1" id="labTo"></label>
-                </div>
-                <p id="profileState"></p>
-                <div class="flowPair" id="valueArea"></div>
-                <div id="profileRows"></div>
-                <p>Gold marks POC · green buys · red sells. Value area targets 70% of observed volume.</p>
-              </div>
-            </details>
-            <details open>
-              <summary>Market comparison</summary>
-              <div class="labBody">
-                <div class="flowPair">Spot · USDT<b id="spotRef"></b></div>
-                <div class="flowPair">Perp mark · USDT<b id="perpRef"></b></div>
-                <div class="flowPair">Mark vs spot<b id="basisPct"></b></div>
-                <div class="flowPair">Premium index · 1m<b id="premiumPct"></b></div>
-                <div class="flowPair">Kraken mid · USD<b id="krakenMid"></b></div>
-                <div class="flowPair">Binance − Kraken · USD<b id="krakenGap"></b></div>
-                <p id="compareNote"></p>
-              </div>
-            </details>
-            <details open>
-              <summary>Liquidations</summary>
-              <div class="labBody">
-                <p id="liqFeed"></p>
-                <div class="flowPair"><span id="longLiq"></span><span id="shortLiq"></span></div>
-                <p id="spikeState"></p>
-                <label><input type="checkbox" id="spikeAlert"> Alert at 100K USDT in 60s</label>
-                <p>5 min clusters · 50 USDT bins · 2+ reports</p>
-                <div id="liqClusters"></div>
-                <p>Recent reports · UTC · side · price · USDT</p>
-                <div id="liqReports"></div>
-                <p>Sampled Binance perpetual fills. Bubbles use futures prices on the Spot scale. Totals may be incomplete.</p>
-              </div>
-            </details>
-          </section>
-          <section id="book" hidden>
-            <h2>Market depth <small id="bookTime"></small></h2>
-            <canvas width="760" height="190" aria-label="Order sizes in BTC, bids on the left and asks on the right"></canvas>
-            <div id="balance" hidden title="Share of BTC in the top 20 levels on each side"><span></span><small>20 levels</small><span></span></div>
-            <div id="bookRows"></div>
+          <section class="sec flow-shortcut" id="flowShortcut" hidden>
+            <div><strong id="flowShortcutTitle">Market depth</strong><small id="flowShortcutValue">Spot order book</small></div>
+            <button class="ghost" id="openFlow" type="button">Open Flow</button>
           </section>
           <section class="sec">
             <h2><span class="lbl">Technical score</span><span class="hint" id="sumTf">15m</span></h2>
@@ -230,11 +149,6 @@
             <div class="sigs" id="sigs"></div>
             <p class="caption">The score: moving-average and oscillator votes are averaged per group, then the two groups are averaged, as in TradingView's Technical Ratings. Above +0.1 is Buy, above +0.5 Strong Buy. A summary of the indicators, not a probability.</p>
           </details>
-          </section>
-          <section class="sec" id="marketBrief">
-            <h2><span class="lbl">Market brief</span><span class="hint" id="briefAsOf"></span></h2>
-            <p class="caption" id="briefSummary">Waiting for a closed candle.</p>
-            <p class="caption" id="briefLevels" hidden></p>
           </section>
           <section class="sec">
             <h2><span class="lbl">Multi-timeframe</span><span class="hint">EMA trend · RSI · MACD</span></h2>
@@ -285,6 +199,120 @@
             <div class="log" id="alLog"></div>
             <p class="caption">Press the bell on a level above to be told when price reaches it. Structure and sweep alerts follow closed candles on the chart's timeframe. Alerts need this page open. Background delivery depends on your browser and notification settings.</p>
           </section>
+        </div>
+        <div class="pane" id="pane-flow" role="tabpanel" aria-labelledby="tab-flow" hidden>
+          <div class="flow-head">
+            <div class="flow-heading"><h2>Flow <small id="flowVenue"></small></h2><button class="ghost" id="closeFlow" type="button">Close Flow</button></div>
+            <div class="flow-views" role="tablist" aria-label="Flow views">
+              <button class="ghost" id="flow-tab-trades" type="button" role="tab" aria-controls="flow-trades">Trades</button>
+              <button class="ghost" id="flow-tab-book" type="button" role="tab" aria-controls="flow-book">Order Book</button>
+              <button class="ghost" id="flow-tab-futures" type="button" role="tab" aria-controls="flow-futures">Futures</button>
+            </div>
+          </div>
+          <div class="flow-scroll">
+            <p class="caption flow-access" id="flowAccess" hidden>Waiting for access to live flow data.</p>
+            <div id="flow-trades" role="tabpanel" aria-labelledby="flow-tab-trades">
+              <section id="intel" hidden>
+            <h2>Spot order flow <small id="flowFrame"></small></h2>
+            <div class="flowGrid">
+              <div>Closed Δ · BTC<strong id="flowDelta">—</strong></div>
+              <div>CVD · BTC<strong id="flowCvd">—</strong></div>
+            </div>
+            <p id="flowRange"></p>
+            <div class="flowPair"><span id="buyPct"></span><span id="sellPct"></span></div>
+            <div class="flowMeter"><div id="buyBar"></div></div>
+            <p id="tapeState"></p>
+            <h2>Whale trades <select id="whaleMin" aria-label="Minimum trade in USDT">
+              <option value="50000">50K+ USDT</option><option value="100000">100K+ USDT</option>
+              <option value="500000">500K+ USDT</option><option value="1000000">1M+ USDT</option>
+            </select></h2>
+            <div id="prints"></div>
+            <p>UTC · side · price · value (USDT). Observed fills in the last hour, up to 200.</p>
+            <label><input type="checkbox" id="whaleToast"> On-screen alerts</label>
+            <button class="ghost" id="flowChartToggle" type="button" aria-pressed="false">Show on chart</button>
+            <p>Toggle CVD, delta and large-trade bubbles without changing your other layers.</p>
+              </section>
+            </div>
+            <div id="flow-book" role="tabpanel" aria-labelledby="flow-tab-book" hidden>
+          <section id="book" hidden>
+            <h2>Market depth <small id="bookTime"></small></h2>
+            <canvas width="760" height="190" aria-label="Order sizes in BTC, bids on the left and asks on the right"></canvas>
+            <div id="balance" hidden title="Share of BTC in the top 20 levels on each side"><span></span><small>20 levels</small><span></span></div>
+            <div id="bookRows"></div>
+          </section>
+              <section class="flow-lab" id="flowLab" hidden>
+            <div id="wallBid"></div><div id="wallAsk"></div>
+            <details>
+              <summary>Order book heatmap</summary>
+              <div class="labBody">
+                <p id="filmStatus"></p>
+                <canvas id="depthFilm" width="660" height="320" aria-label="Observed top 20 bid and ask levels over the last two minutes"></canvas>
+                <p id="bookChange"></p>
+                <p>Green bids · red asks · brighter means larger. Size changes include fills. Orders can disappear.</p>
+              </div>
+            </details>
+            <details>
+              <summary>Footprint &amp; profile</summary>
+              <div class="labBody">
+                <div class="flowPair"><label>Price step <select id="binSize"><option>5</option><option>10</option><option>25</option><option>50</option></select></label>
+                  <label>Bars <select id="footBars"><option value="0">Current</option><option value="1">Previous</option><option value="2">2 back</option></select></label></div>
+                <p id="footTime"></p>
+                <div class="ladder"><span>Sell BTC</span><span>Price</span><span>Buy BTC</span></div>
+                <div id="footprint"></div>
+                <p>▲ / ▼ 3× imbalance · A possible absorption. Prices are bin floors in USDT.</p>
+                <div class="flowPair"><label>Volume profile <select id="rangeMode"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option><option value="3600">1 hour</option><option value="fixed">Fixed UTC</option></select></label></div>
+                <div id="fixedBounds" hidden>
+                  <label>From <input type="time" step="1" id="labFrom"></label>
+                  <label>To <input type="time" step="1" id="labTo"></label>
+                </div>
+                <p id="profileState"></p>
+                <div class="flowPair" id="valueArea"></div>
+                <div id="profileRows"></div>
+                <p>Gold marks POC · green buys · red sells. Value area targets 70% of observed volume.</p>
+              </div>
+            </details>
+              </section>
+            </div>
+            <div id="flow-futures" role="tabpanel" aria-labelledby="flow-tab-futures" hidden>
+              <section id="futuresIntel" class="flow-lab" hidden>
+            <h2>Futures <small>Binance BTCUSDT perpetual</small></h2>
+            <div class="flowPair">Open interest <b id="oiValue">—</b></div>
+            <div class="flowPair">Last funding <b id="fundingValue">—</b></div>
+            <div class="flowPair">Accounts L/S · 5m <b id="ratioValue">—</b></div>
+            <div class="flowPair"><span id="longPct"></span><span id="shortPct"></span></div>
+            <div class="flowMeter"><div id="longBar"></div></div>
+            <p id="futureState">Loading snapshots…</p>
+              </section>
+              <section id="futuresLab" class="flow-lab" hidden>
+            <details open>
+              <summary>Market comparison</summary>
+              <div class="labBody">
+                <div class="flowPair">Spot · USDT<b id="spotRef"></b></div>
+                <div class="flowPair">Perp mark · USDT<b id="perpRef"></b></div>
+                <div class="flowPair">Mark vs spot<b id="basisPct"></b></div>
+                <div class="flowPair">Premium index · 1m<b id="premiumPct"></b></div>
+                <div class="flowPair">Kraken mid · USD<b id="krakenMid"></b></div>
+                <div class="flowPair">Binance − Kraken · USD<b id="krakenGap"></b></div>
+                <p id="compareNote"></p>
+              </div>
+            </details>
+            <details open>
+              <summary>Liquidations</summary>
+              <div class="labBody">
+                <p id="liqFeed"></p>
+                <div class="flowPair"><span id="longLiq"></span><span id="shortLiq"></span></div>
+                <p id="spikeState"></p>
+                <label><input type="checkbox" id="spikeAlert"> Alert at 100K USDT in 60s</label>
+                <p>5 min clusters · 50 USDT bins · 2+ reports</p>
+                <div id="liqClusters"></div>
+                <p>Recent reports · UTC · side · price · USDT</p>
+                <div id="liqReports"></div>
+                <p>Sampled Binance perpetual fills. Bubbles use futures prices on the Spot scale. Totals may be incomplete.</p>
+              </div>
+            </details>
+              </section>
+            </div>
+          </div>
         </div>
         <div class="pane" id="pane-liquidity" role="tabpanel" aria-labelledby="tab-liquidity">
           <section class="sec">

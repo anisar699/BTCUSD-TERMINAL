@@ -89,13 +89,14 @@ import {mountOverview} from './overview.js';
   const selected = startup.get('exchange') || preferred;
   const exchange = isDemo || selected === 'kraken' ? 'kraken' : 'binance';
   const binance = exchange === 'binance';
+  const flowLayers = ['cvd', 'delta', 'whales'];
   const pair = binance ? 'BTC/USDT' : 'BTC/USD';
   if (binance) LAYERS.push(
-    {id:'traded',g:'g-levels',name:'Traded profile',sw:'--gold',on:false,desc:'Observed volume, POC and value area · choose range in Flow lab'},
+    {id:'traded',g:'g-levels',name:'Traded profile',sw:'--gold',on:false,desc:'Observed volume, POC and value area · choose range in Flow → Order Book'},
     {id:'forced',g:'g-liq',name:'Liquidation bubbles',sw:'--down',on:false,dir:true,desc:'Reported futures fills at actual futures prices · L long / S short'},
     {id:'cvd',g:'g-ind',name:'CVD',sw:'--gold',on:false,desc:'Cumulative taker delta in BTC · loaded closed bars since last gap'},
     {id:'delta',g:'g-ind',name:'Volume delta',sw:'--up',on:false,dir:true,desc:'Aggressive buys minus sells in BTC · closed candles'},
-    {id:'whales',g:'g-liq',name:'Whale bubbles',sw:'--up',on:false,dir:true,desc:'Large observed buys and sells · threshold in Overview'}
+    {id:'whales',g:'g-liq',name:'Whale bubbles',sw:'--up',on:false,dir:true,desc:'Large observed buys and sells · threshold in Flow → Trades'}
   );
   queueMicrotask(() => mountOverview(isDemo ? null : exchange));
   const assetCode = pair.replace('/', '');
@@ -1963,7 +1964,7 @@ import {mountOverview} from './overview.js';
     });
     if (S.tab === 'overview') $('sigs').innerHTML = h;
     $('atrv').textContent = fmt(A.atr) + ' (' + S.tf + ')';
-    if (S.tab === 'overview') renderMTF(); else if (S.tab === 'levels') renderLadder(); else if (S.tab === 'setups') renderSetups(); else renderLiq();
+    if (S.tab === 'overview') renderMTF(); else if (S.tab === 'levels') renderLadder(); else if (S.tab === 'setups') renderSetups(); else if (S.tab === 'liquidity') renderLiq();
     updateHud(); updateCountdown();
   }
 
@@ -3329,6 +3330,7 @@ import {mountOverview} from './overview.js';
           marketAccess = enabled;
           intel?.enable(enabled);
           lab?.enable(enabled);
+          if (binance) $('flowAccess').hidden = enabled;
           confirmation?.enable(enabled);
           $('marketAccess').dataset.checked = 'yes';
           $('marketAccess').hidden = enabled;
@@ -3688,8 +3690,9 @@ import {mountOverview} from './overview.js';
     var ids = viewIds(id); if (!ids) return;
     setLayers(function (on) { LAYERS.forEach(function (l) { on[l.id] = ids.indexOf(l.id) >= 0; }); }, id === 'smart' ? 'smart' : null);
     if (id === 'lab' && binance) {
-      selectTab('overview');
-      requestAnimationFrame(()=>$('flowLab').scrollIntoView({block:'start'}));
+      $('depthFilm').closest('details').open = true;
+      selectFlowView('book');
+      selectTab('flow', $('viewBtn'));
     }
     if (id === 'all' && narrowScreen()) { toast('Every layer is on. On a phone that crowds the chart: <b>Focus</b> or <b>Clean</b> in <b>View</b> shows less.', 6000); allHint = true; }
     else if (allHint) { $('toast').hidden = true; allHint = false; }   // the note about All goes once another view is chosen
@@ -3721,6 +3724,7 @@ import {mountOverview} from './overview.js';
       var list = LAYERS.filter(function (l) { return l.g === g[0]; }), n = list.filter(function (l) { return S.on[l.id]; }).length;
       var c = menuBtns[g[0]].querySelector('.count'); c.textContent = n + '/' + list.length; c.classList.toggle('on', n > 0);
     });
+    if (binance) syncFlowOverlayButton();
     var n = onIds().length, lc = $('layersBtn').querySelector('.count');
     lc.textContent = n + '/' + LAYERS.length; lc.classList.toggle('on', n > 0);
     // the View button names the view on screen: a built-in one first, then My view; any other mix is "Custom"
@@ -3771,19 +3775,96 @@ import {mountOverview} from './overview.js';
   });
   if (themeMq) { var onScheme = function () { if (themePick === 'auto') applyTheme(); }; if (themeMq.addEventListener) themeMq.addEventListener('change', onScheme); else if (themeMq.addListener) themeMq.addListener(onScheme); }
 
-  var TABS = ['overview', 'levels', 'liquidity', 'setups'];
-  function selectTab(name) {
+  function syncFlowOverlayButton() {
+    const on = flowLayers.every(id => S.on[id]);
+    const button = put('flowChartToggle', 'Show on chart');
+    button.setAttribute('aria-pressed', String(on));
+  }
+
+  const flowMobile = matchMedia('(max-width: 760px)');
+  const flowViews = binance ? ['trades', 'book', 'futures'] : ['book'];
+  let flowReturnTab = 'overview', flowOrigin, activeFlowView;
+  function selectFlowView(view) {
+    if (!flowViews.includes(view) || activeFlowView === view) return;
+    activeFlowView = view;
+    for (const id of flowViews) {
+      const button = $('flow-tab-' + id), on = id === view;
+      button.setAttribute('aria-selected', String(on));
+      button.tabIndex = on ? 0 : -1;
+      $('flow-' + id).hidden = !on;
+    }
+    document.querySelector('.flow-scroll').scrollTop = 0;
+    if (!flowMobile.matches) document.querySelector('.panes').scrollTop = 0;
+  }
+  $('flowVenue').textContent = venue + ' Spot · ' + pair;
+  $('flowShortcut').hidden = isDemo;
+  if (binance) {
+    put('flowShortcutTitle','Buy / sell pressure');
+    put('flowShortcutValue','Waiting for observed trades');
+    $('flowChartToggle').onclick = () => {
+      const enable = !flowLayers.every(id => S.on[id]);
+      setLayers(on => flowLayers.forEach(id => {on[id] = enable;}));
+    };
+  } else {
+    for (const id of ['trades','futures']) {
+      $('flow-tab-' + id).hidden = true;
+      $('flow-' + id).hidden = true;
+    }
+  }
+  flowViews.forEach((id, i) => {
+    const button = $('flow-tab-' + id);
+    button.onclick = () => selectFlowView(id);
+    button.onkeydown = event => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? flowViews.length - 1 :
+        (i + (event.key === 'ArrowRight' ? 1 : flowViews.length - 1)) % flowViews.length;
+      const view = flowViews[next];
+      selectFlowView(view); $('flow-tab-' + view).focus();
+    };
+  });
+  selectFlowView(flowViews[0]);
+
+  var TABS = isDemo ? ['overview', 'levels', 'liquidity', 'setups'] : ['overview', 'levels', 'flow', 'liquidity', 'setups'];
+  $('tab-flow').hidden = isDemo;
+  function selectTab(name, origin) {
+    const before = S.tab;
+    if (name === 'flow' && before !== 'flow') {
+      flowReturnTab = TABS.includes(before) ? before : 'overview';
+      flowOrigin = origin;
+    }
     TABS.forEach(function (t) {
       var on = t === name, b = $('tab-' + t);
       b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; $('pane-' + t).hidden = !on;
     });
-    store('tab', name);
+    if (before !== name) document.querySelector('.panes').scrollTop = 0;
+    // A mobile sheet is transient; reloading must leave the chart unobstructed.
+    if (name !== 'flow') store('tab', name);
     S.tab = name; scheduleSide();
+    if (name === 'flow' && before !== 'flow' && flowMobile.matches && origin) {
+      if (cEl.getBoundingClientRect().top < 0) cEl.scrollIntoView({block:'start'});
+      $('closeFlow').focus({preventScroll:true});
+    }
   }
+  function closeFlow() {
+    const focus = flowOrigin;
+    selectTab(flowReturnTab);
+    (focus?.isConnected ? focus : $('tab-' + flowReturnTab)).focus();
+  }
+  $('openFlow').onclick = () => {
+    selectFlowView(flowViews[0]);
+    selectTab('flow', $('openFlow'));
+    if (!flowMobile.matches) $('tab-flow').focus();
+  };
+  $('closeFlow').onclick = closeFlow;
+  $('pane-flow').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && flowMobile.matches) { event.stopPropagation(); closeFlow(); }
+  });
   TABS.forEach(function (t, k) {
-    $('tab-' + t).addEventListener('click', function () { selectTab(t); });
+    $('tab-' + t).addEventListener('click', function () { selectTab(t, this); });
     $('tab-' + t).addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
       var n = TABS[(k + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]; selectTab(n); $('tab-' + n).focus();
     });
   });

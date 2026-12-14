@@ -18,8 +18,6 @@ function row(cls,...values) {
 }
 
 function heatmap(history,now) {
-  const ctx=el('depthFilm').getContext('2d');
-  ctx.clearRect(0,0,660,320);
   const frames=history.filter(f=>now-f.time<120000);
   const latest=frames.at(-1),prev=frames.at(-2);
   const fresh=latest&&now-latest.time<5000;
@@ -32,6 +30,9 @@ function heatmap(history,now) {
     const change=d=>d.comparable?'+'+fmt(d.added)+' / −'+fmt(d.removed):'—';
     put('bookChange','Stack / pull · BTC since prior snapshot · bids '+change(bid)+' · asks '+change(ask));
   }else for(const id of ['wallBid','wallAsk','bookChange'])put(id,'');
+  if(!el('depthFilm').closest('details').open)return;
+  const ctx=el('depthFilm').getContext('2d');
+  ctx.clearRect(0,0,660,320);
   if(!latest)return;
   const low=Math.min(...frames.map(f=>f.bids.at(-1).p)),high=Math.max(...frames.map(f=>f.asks.at(-1).p));
   const peak=Math.max(...frames.flatMap(f=>[...f.bids,...f.asks].map(l=>l.v)));
@@ -97,7 +98,7 @@ export function flowLab(now,frame,notify,redraw) {
     put('profileState',!valid?'Choose a range within the last hour':(seconds?'Developing':'Fixed')+' · '+fmt(range?.total,4)+' BTC · '+(partial?'Sampled':'Observed')+
       (rows.length?' since '+utc(rows[0].time)+' UTC':''));
     if(el('footprint').closest('details').open) ladder(foot,range);
-    if(el('depthFilm').closest('details').open)heatmap(data.film,clock);
+    if(!el('flow-book').hidden && !el('pane-flow').hidden)heatmap(data.film,clock);
     const btc=data.quotes['BTC/USD'],fx=data.quotes['USDT/USD'],mark=data.mark;
     const {basis,spread}=comparison(spot,mark,btc,fx,clock);
     const fresh=mark&&clock-mark.time<=6000;
@@ -141,7 +142,7 @@ export function flowLab(now,frame,notify,redraw) {
   setInterval(()=>{if(active&&!document.hidden)update();},1000);
   document.addEventListener('visibilitychange',update);
   return {
-    enable(value){active=value;el('flowLab').hidden=!value;update();},
+    enable(value){active=value;el('flowLab').hidden=!value;el('futuresLab').hidden=!value;update();},
     trade(t,source){if(active){tape.add(t,source);spot=t;}},
     draw(ctx,W,H,on,x,y,colors){
       if(!active)return;
