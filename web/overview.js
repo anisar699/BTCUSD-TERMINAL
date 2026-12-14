@@ -177,6 +177,7 @@ function depth(panel,venue){
 export function mountOverview(venue){
   const root=document.getElementById('projection'),image=face();
   image.style.transform='perspective(320px) rotateY(-30deg) rotateZ(14deg)';
+  image.className='coin-fallback';
   root.append(image);
   const mobile=matchMedia('(max-width:1080px)');
   function place(){
@@ -185,7 +186,13 @@ export function mountOverview(venue){
   }
   place();mobile.addEventListener('change',place);
   if(venue)depth(document.getElementById('book'),venue);
-  if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!navigator.connection?.saveData&&window.WebGL2RenderingContext){
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let started=false;
+  function motion(){
+    if(started||reduced.matches||navigator.connection?.saveData||!window.WebGL2RenderingContext)return;
+    started=true;
     import('./medallion.js').then(m=>m.project(root,image)).catch(()=>{/* keep the static coin */});
   }
+  reduced.addEventListener('change',motion);
+  motion();
 }

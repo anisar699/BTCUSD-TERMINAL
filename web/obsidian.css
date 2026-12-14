@@ -51,7 +51,7 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
 #projection{position:relative;height:clamp(78px,11vh,105px);isolation:isolate;pointer-events:none;overflow:hidden;
  background:radial-gradient(ellipse 48% 17% at 50% 91%,#c3863266,transparent),radial-gradient(ellipse 45% 80% at 50% 65%,#97632742,transparent)}
 #projection canvas{position:absolute;inset:0 0 auto;width:auto;height:88%;max-width:100%;margin:auto;filter:drop-shadow(0 7px 5px #0009) drop-shadow(0 0 12px #e8ac3824)}
-.plinth{position:absolute;left:16%;width:68%;height:13%;bottom:6%;border-radius:50% / 36%;box-shadow:0 8px 14px #0009;
+.plinth{position:absolute;left:50%;width:min(68%,110px);transform:translateX(-50%);height:13%;bottom:6%;border-radius:50% / 36%;box-shadow:0 8px 14px #0009;
  background:linear-gradient(90deg,#140d05,#ab732c 6%,#ffde88 13%,#774608 23%,#271505 39%,#0f0b07 50%,#462803 72%,#ffc456 83%,#fff3bb 89%,#b27321 95%,#140b05)}
 .plinth:before{content:"";position:absolute;inset:-5% 0 29%;border-radius:50%;background:radial-gradient(ellipse,#110904 0%,#392409 53%,#100b04 70%);border:1px solid #cca65b;box-shadow:0 1px 1px #ffe59d}
 .gold-summary{padding:3px 18px 17px;border-bottom:1px solid var(--line)}

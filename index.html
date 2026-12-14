@@ -109,6 +109,21 @@
       </div>
       <div class="panes">
         <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview">
+          <section class="sec" id="technicalScore">
+            <h2><span class="lbl">Technical score</span><span class="hint" id="sumTf">15m</span></h2>
+            <div class="gauge-row">
+              <svg class="gauge" id="gauge" viewBox="0 0 180 104" role="img" aria-label="Rating gauge"></svg>
+              <div>
+                <div class="verdict" id="verdict">—</div>
+                <div class="counts"><span class="pos">Buy <b id="cb">0</b></span><span>Neutral <b id="cn">0</b></span><span class="neg">Sell <b id="cs">0</b></span></div>
+                <div class="votes" id="votes"></div>
+              </div>
+            </div>
+            <details class="rating-detail"><summary>Indicator breakdown</summary>
+            <div class="sigs" id="sigs"></div>
+            <p class="caption">The score: moving-average and oscillator votes are averaged per group, then the two groups are averaged, as in TradingView's Technical Ratings. Above +0.1 is Buy, above +0.5 Strong Buy. A summary of the indicators, not a probability.</p>
+          </details>
+          </section>
           <section class="gold-summary">
             <div id="projector" aria-hidden="true"></div>
             <h2>Market Overview <small id="goldSource"></small></h2>
@@ -134,21 +149,6 @@
           <section class="sec flow-shortcut" id="flowShortcut" hidden>
             <div><strong id="flowShortcutTitle">Market depth</strong><small id="flowShortcutValue">Spot order book</small></div>
             <button class="ghost" id="openFlow" type="button">Open Flow</button>
-          </section>
-          <section class="sec">
-            <h2><span class="lbl">Technical score</span><span class="hint" id="sumTf">15m</span></h2>
-            <div class="gauge-row">
-              <svg class="gauge" id="gauge" viewBox="0 0 180 104" role="img" aria-label="Rating gauge"></svg>
-              <div>
-                <div class="verdict" id="verdict">—</div>
-                <div class="counts"><span class="pos">Buy <b id="cb">0</b></span><span>Neutral <b id="cn">0</b></span><span class="neg">Sell <b id="cs">0</b></span></div>
-                <div class="votes" id="votes"></div>
-              </div>
-            </div>
-            <details class="rating-detail"><summary>Indicator breakdown</summary>
-            <div class="sigs" id="sigs"></div>
-            <p class="caption">The score: moving-average and oscillator votes are averaged per group, then the two groups are averaged, as in TradingView's Technical Ratings. Above +0.1 is Buy, above +0.5 Strong Buy. A summary of the indicators, not a probability.</p>
-          </details>
           </section>
           <section class="sec">
             <h2><span class="lbl">Multi-timeframe</span><span class="hint">EMA trend · RSI · MACD</span></h2>
