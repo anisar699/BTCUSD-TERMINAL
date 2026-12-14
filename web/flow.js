@@ -66,3 +66,12 @@ export function futureValue(key, raw, now) {
       return {time,long,short,value:long/short};
   }
 }
+
+
+// Share of observed taker volume, not an indicator vote or a forecast.
+export function flowPressure(buy,sell,fresh){
+  const total=buy+sell;
+  if(!fresh || ![buy,sell,total].every(Number.isFinite) || buy<0 || sell<0 || total<=0)return null;
+  const share=100*buy/total;
+  return {buy:share,sell:100-share};
+}

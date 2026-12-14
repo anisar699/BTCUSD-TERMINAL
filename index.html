@@ -124,6 +124,38 @@
             <p class="caption">The score: moving-average and oscillator votes are averaged per group, then the two groups are averaged, as in TradingView's Technical Ratings. Above +0.1 is Buy, above +0.5 Strong Buy. A summary of the indicators, not a probability.</p>
           </details>
           </section>
+          <section class="sec quick-read" id="marketQuickRead" aria-labelledby="quickTitle">
+            <div class="quick-read-head"><h2 class="lbl" id="quickTitle">Market quick read</h2><span class="hint" id="quickFrame"></span></div>
+            <div class="quick-pressure" id="flowShortcut" hidden>
+              <div class="quick-pressure-head"><div><strong id="flowShortcutTitle">Spot order book</strong><small id="flowShortcutValue">Open Flow for Kraken market depth</small></div>
+                <button class="ghost" id="openFlow" type="button">Open Flow</button>
+              </div>
+              <div id="quickFlowMetrics" hidden>
+                <div class="quick-flow-ratio"><span>Buy <strong id="quickBuy">—</strong></span><span>Sell <strong id="quickSell">—</strong></span></div>
+                <div class="quick-flow-bar" id="quickFlowBar" aria-hidden="true" hidden><i id="quickFlowFill"></i></div>
+                <div class="quick-flow-extras" id="quickClosedFlow" hidden><span><span id="quickDeltaLabel">Closed Δ</span> <strong id="quickDelta">—</strong></span><span>CVD <strong id="quickCvd">—</strong></span></div>
+                <div class="quick-flow-extras" id="quickFutures" hidden><span>Perp funding <strong id="quickFunding">—</strong></span><span>OI <strong id="quickOi">—</strong></span></div>
+              </div>
+            </div>
+            <div class="quick-grid">
+              <button type="button" class="quick-card" data-quick-tab="levels" aria-label="Open Levels">
+                <span class="quick-label">Nearby levels <span aria-hidden="true">↗</span></span>
+                <span class="quick-lines"><span>Support <strong id="quickSupport">—</strong></span><span>Resistance <strong id="quickResistance">—</strong></span></span>
+              </button>
+              <button type="button" class="quick-card" data-quick-tab="liquidity" aria-label="Open Liquidity">
+                <span class="quick-label">Latest sweep <span aria-hidden="true">↗</span></span>
+                <strong id="quickSweep">Waiting for candles</strong><small id="quickSweepTime"></small>
+              </button>
+              <button type="button" class="quick-card" id="quickOpenMtf" aria-label="See all timeframes">
+                <span class="quick-label">Timeframe trend <span aria-hidden="true">↓</span></span>
+                <strong id="quickMtf">Waiting for candles</strong><small id="quickMtfCoverage"></small>
+              </button>
+              <button type="button" class="quick-card" data-quick-tab="setups" aria-label="Open Setups">
+                <span class="quick-label">Setup analyzer <span aria-hidden="true">↗</span></span>
+                <strong id="quickSetups">Waiting for candles</strong><small id="quickSetupMode"></small>
+              </button>
+            </div>
+          </section>
           <section class="gold-summary">
             <div id="projector"></div>
             <h2>Market Overview <small id="goldSource"></small></h2>
@@ -146,11 +178,7 @@
             <p class="caption" id="briefSummary">Waiting for a closed candle.</p>
             <p class="caption" id="briefLevels" hidden></p>
           </section>
-          <section class="sec flow-shortcut" id="flowShortcut" hidden>
-            <div><strong id="flowShortcutTitle">Market depth</strong><small id="flowShortcutValue">Spot order book</small></div>
-            <button class="ghost" id="openFlow" type="button">Open Flow</button>
-          </section>
-          <section class="sec">
+          <section class="sec" id="mtfPanel" tabindex="-1">
             <h2><span class="lbl">Multi-timeframe</span><span class="hint">EMA trend · RSI · MACD</span></h2>
             <div class="tbl-wrap"><table id="mtf"><thead><tr><th>TF</th><th>Trend</th><th class="r">RSI</th><th class="r">MACD</th><th class="r">Rating</th></tr></thead><tbody></tbody></table></div>
           </section>

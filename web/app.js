@@ -1933,9 +1933,44 @@ import {mountOverview} from './overview.js';
       (regime.percentile === null ? '' : ' · ATR percentile ' + regime.percentile));
   }
 
+  function renderQuickSetups() {
+    const mode = saMode(SA.mode), out = SA.out[SA.mode];
+    const any = Object.values(SA.set.types).some(Boolean);
+    put('quickSetupMode',mode.name + ' · ' + mode.ex + ' closed candles');
+    if (!any) { put('quickSetups','Setup types off'); return; }
+    if (!out || out.n < 40) { put('quickSetups','Waiting for candles'); return; }
+    if (out.gate?.gate || out.gate?.defer) { put('quickSetups','Waiting for fresh data'); return; }
+    const open = out.setups.filter(row => !row.done && !SA.hide.includes(row.id));
+    const active = open.filter(row => row.status === 'ACTIVE').length;
+    const pending = open.filter(row => row.status === 'PENDING').length;
+    put('quickSetups', [active && active + ' active', pending && pending + ' pending'].filter(Boolean).join(' · ') || 'No active setup');
+  }
+
+  function renderQuickRead(A) {
+    put('quickFrame',S.tf + ' · ' + (binance ? 'USDT' : 'USD'));
+    const level = A && Number.isFinite(A.price) && (isDemo || !S.stale[S.tf]) ? srNear(S.tf,A.price,1) : null;
+    put('quickSupport',fmt(level?.S[0]?.mid));
+    put('quickResistance',fmt(level?.R[0]?.mid));
+    const sweep = A?.swp.at(-1), candle = sweep && A.B[sweep.i];
+    const ready = A && (isDemo || !S.stale[S.tf]);
+    put('quickSweep',!ready ? 'Waiting for candles' : candle ?
+      (sweep.side === 'buy' ? 'Highs swept' : 'Lows swept') + ' · ' + fmt(sweep.p) : 'No sweep in range');
+    put('quickSweepTime',ready && candle ? dayTime(candle.t * 1000) : '');
+
+    const trends = TFK.flatMap(tf => {
+      const bars = S.bars[tf];
+      return bars?.length >= 60 && (isDemo || !S.stale[tf]) ? [tfSummary(tf,bars).tr[0]] : [];
+    });
+    const up = trends.filter(label => label === 'Up').length;
+    const down = trends.filter(label => label === 'Down').length;
+    put('quickMtf',trends.length ? up + ' up · ' + down + ' down · ' + (trends.length-up-down) + ' range' : 'Waiting for candles');
+    put('quickMtfCoverage', trends.length ? trends.length + '/' + TFK.length + ' timeframes ready' : '');
+    renderQuickSetups();
+  }
+
   function renderSide() {
     var A = S.A;
-    if (S.tab === 'overview') { renderGoldOverview(); renderBrief(); renderPatterns(); }
+    if (S.tab === 'overview') { renderGoldOverview(); renderBrief(); renderPatterns(); renderQuickRead(A); }
     if (!A) {
       ['gauge','votes','sigs','levelsAbove','levelsBelow','pockets','pools','sweeps'].forEach(id => put(id,''));
       $('ladder').hidden = $('jumpLevelPrice').hidden = true;
@@ -2527,7 +2562,7 @@ import {mountOverview} from './overview.js';
     if (!S.src) return;
     var before = SA.out[SA.mode];
     ['scalp', 'intraday'].forEach(function (id) { if (id === SA.mode || SA.set.alerts[id]) saCompute(id); });
-    if (SA.out[SA.mode] !== before) { overlay.refresh(); if (S.tab === 'setups') renderSetups(); }
+    if (SA.out[SA.mode] !== before) { overlay.refresh(); if (S.tab === 'setups') renderSetups(); else if (S.tab === 'overview') renderQuickSetups(); }
     else if (S.tab === 'setups') saClock();
   }
   setInterval(saTick, 1000);
@@ -3836,7 +3871,8 @@ import {mountOverview} from './overview.js';
   $('flowShortcut').hidden = isDemo;
   if (binance) {
     put('flowShortcutTitle','Buy / sell pressure');
-    put('flowShortcutValue','Waiting for observed trades');
+    put('flowShortcutValue','Binance Spot · Observed in 60s · waiting for trades');
+    $('quickFlowMetrics').hidden = false;
     $('flowChartToggle').onclick = () => {
       const enable = !flowLayers.every(id => S.on[id]);
       setLayers(on => flowLayers.forEach(id => {on[id] = enable;}));
@@ -3891,6 +3927,18 @@ import {mountOverview} from './overview.js';
     selectFlowView(flowViews[0]);
     selectTab('flow', $('openFlow'));
     if (!flowMobile.matches) $('tab-flow').focus();
+  };
+  document.querySelectorAll('[data-quick-tab]').forEach(button => {
+    button.addEventListener('click', () => {
+      const name = button.dataset.quickTab;
+      selectTab(name,button);
+      $('tab-' + name).focus();
+    });
+  });
+  $('quickOpenMtf').onclick = () => {
+    const panel = $('mtfPanel');
+    panel.focus({preventScroll:true});
+    panel.scrollIntoView({block:'start'});
   };
   $('closeFlow').onclick = closeFlow;
   $('pane-flow').addEventListener('keydown', event => {

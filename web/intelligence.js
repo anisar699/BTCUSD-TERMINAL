@@ -1,4 +1,4 @@
-import {createTape, futureValue} from './flow.js';
+import {createTape, futureValue, flowPressure} from './flow.js';
 
 const byId = id => document.getElementById(id);
 const set = (id,text) => {
@@ -51,9 +51,13 @@ export function intelligence(now, notify, redraw) {
     meter('buyPct','sellPct','buyBar','Buy','Sell',buy,sell);
     set('tapeState','Taker volume · '+fmt(buy+sell,4)+' BTC observed in 60s'+
       (fresh ? '' : ' · '+(lastPrint?'Stale':'Waiting'))+(partial?' · Sampled':''));
-    set('flowShortcutValue', fresh && buy+sell > 0
-      ? 'Buy '+fmt(buy/(buy+sell)*100,0)+'% · Sell '+fmt(sell/(buy+sell)*100,0)+'% · 60s'+(partial?' · sampled':'')
-      : fresh ? 'No observed volume in 60s' : lastPrint ? 'Trade feed stale' : 'Waiting for observed trades');
+    const pressure=flowPressure(buy,sell,fresh);
+    set('quickBuy',pressure?fmt(pressure.buy,1)+'%':'—');
+    set('quickSell',pressure?fmt(pressure.sell,1)+'%':'—');
+    byId('quickFlowBar').hidden=!pressure;
+    byId('quickFlowFill').style.width=(pressure?.buy??0)+'%';
+    set('flowShortcutValue','Binance Spot · Observed in 60s' + (pressure ? (partial?' · sampled':'')
+      : fresh ? ' · no observed volume' : lastPrint ? ' · feed stale' : ' · waiting for trades'));
     const list = prints.filter(t=>t.value>=minimum()).slice(0,4);
     const key = list.map(t=>t.id).join(',') || 'empty';
     if (key !== lastList) {
@@ -78,6 +82,9 @@ export function intelligence(now, notify, redraw) {
     set('fundingValue',funding ? fmt(funding.value*100,5)+'%' : '—');
     set('ratioValue',ratio ? fmt(ratio.value,3) : '—');
     meter('longPct','shortPct','longBar','Long','Short',ratio?.long,ratio?.short);
+    byId('quickFutures').hidden=!(oi||funding);
+    set('quickFunding',funding?fmt(funding.value*100,5)+'%':'—');
+    set('quickOi',oi?fmt(oi.value,1)+' BTC':'—');
     const stamps = [oi,funding,ratio].filter(Boolean).map(v=>v.time);
     set('futureState',(stamps.length ? 'Oldest snapshot '+utc(Math.min(...stamps))+' UTC' : '')+
       (stamps.length === 3 ? '' : controller ? ' Updating…' : ' Some data unavailable or stale'));
@@ -90,7 +97,11 @@ export function intelligence(now, notify, redraw) {
       active = enabled;
       byId('intel').hidden = !enabled;
       byId('futuresIntel').hidden = !enabled;
-      if (!enabled) set('flowShortcutValue','Live data unavailable');
+      if (!enabled) {
+        set('flowShortcutValue','Binance Spot · Trade feed unavailable');
+        for(const id of ['quickBuy','quickSell','quickFunding','quickOi','quickDelta','quickCvd'])set(id,'—');
+        for(const id of ['quickFlowBar','quickFutures','quickClosedFlow'])byId(id).hidden=true;
+      }
       if (!active) { controller?.abort(); controller = null; next = 0; }
       render();
     },
@@ -109,6 +120,10 @@ export function intelligence(now, notify, redraw) {
       set('flowFrame',frame+' · Binance');
       set('flowDelta',end ? fmt(end.delta,4) : '—');
       set('flowCvd',end ? fmt(end.cvd,4) : '—');
+      byId('quickClosedFlow').hidden=!active||!end;
+      set('quickDeltaLabel',frame+' closed Δ');
+      set('quickDelta',end?fmt(end.delta,2)+' BTC':'—');
+      set('quickCvd',end?fmt(end.cvd,2)+' BTC':'—');
       set('flowRange',end ? points.length+' closed bars · through '+new Date((end.time+step)*1000).toISOString().slice(0,16).replace('T',' ')+' UTC' : 'Waiting for closed bars');
     },
     draw(ctx, step, x, y, colors) {
