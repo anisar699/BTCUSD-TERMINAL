@@ -1940,6 +1940,9 @@ import {mountOverview} from './overview.js';
       ['gauge','votes','sigs','levelsAbove','levelsBelow','pockets','pools','sweeps'].forEach(id => put(id,''));
       $('ladder').hidden = $('jumpLevelPrice').hidden = true;
       $('levelsWaiting').hidden = false;
+      $('srContext').hidden = true;
+      put('liqContext','Chart levels');
+      if (S.tab === 'liquidity') ['pockets','pools','sweeps'].forEach(id => put(id,'Waiting for chart data…'));
       put('levelsContext','Price ladder');
       put('verdict','—'); put('sumTf',S.tf); put('atrv','—');
       ['cb','cn','cs'].forEach(id => put(id,'0'));
@@ -2055,18 +2058,23 @@ import {mountOverview} from './overview.js';
   function renderSrTf() {
     var A = S.A; if (!A) return;
     var p = A.price, atr = A.atr || 1;
+    put('srContext',S.tf + ' chart').hidden = false;
     var btn = function (q, kind, k) {
       var nm = (kind === 'R' ? 'Resistance ' : 'Support ') + k + (q.hits > 1 ? ' ×' + q.hits : ''), d = q.mid - p, on = alertAt(q.mid) >= 0;
       return '<button type="button" class="srp ' + kind + '" data-p="' + q.mid + '" data-n="' + esc(nm) + '" aria-pressed="' + on + '" title="' + esc(nm) + ' · ' + fmt(q.bot) + '–' + fmt(q.top) +
         ' · ' + (d >= 0 ? '+' : '') + fmt(d) + ' (' + (Math.abs(d) / atr).toFixed(1) + '× ' + S.tf + ' ATR) · tap for an alert" aria-label="' + (on ? 'Cancel the alert at ' : 'Alert me at ') + fmt(q.mid) + ', ' + esc(nm) + '">' +
-        '<span class="srp-price">' + fmt(q.mid) + '</span><span class="srp-meta"><small>' + (d >= 0 ? '+' : '−') + fmt(Math.abs(d), 1) + '</small>' +
-        (q.hits > 1 ? '<sup>×' + q.hits + '</sup>' : '') + '</span></button>';
+        '<span class="srp-top"><span class="srp-price">' + fmt(q.mid) + '</span><i class="srp-bell">' + BELL + '</i></span><span class="srp-meta"><small>' +
+        (d >= 0 ? '+' : '−') + fmt(Math.abs(d), 1) + '</small>' + (q.hits > 1 ? '<span class="srp-touches">×' + q.hits + '</span>' : '') + '</span></button>';
     };
     var rows = TFK.map(function (k) {
-      var sr = srNear(k, p, 2);
-      if (!sr.ok) return '<tr><th scope="row" class="num">' + k + '</th><td colspan="2" class="empty">' + (S.src === 'snapshot' ? 'not in this snapshot' : 'loading…') + '</td></tr>';
-      var cell = function (list, kind) { return list.length ? list.map(function (q) { return btn(q, kind, k); }).join('') : '<span class="empty">none in range</span>'; };
-      return '<tr' + (k === S.tf ? ' class="cur"' : '') + '><th scope="row" class="num">' + k + '</th><td class="r">' + cell(sr.S, 'S') + '</td><td class="r">' + cell(sr.R, 'R') + '</td></tr>';
+      var sr = srNear(k, p, 2), current = k === S.tf;
+      var header = '<th scope="row" class="num"' + (current ? ' aria-current="true"' : '') + '><span class="sr-tf">' + k + '</span></th>';
+      var cell = function (list, kind) {
+        return list.length ? list.map(function (q) { return btn(q, kind, k); }).join('') : '<span class="sr-empty">No level in range</span>';
+      };
+      return '<tr' + (current ? ' class="cur"' : '') + '>' + header +
+        (sr.ok ? '<td class="r">' + cell(sr.S, 'S') + '</td><td class="r">' + cell(sr.R, 'R') + '</td>' :
+          '<td colspan="2"><span class="sr-empty">' + (S.src === 'snapshot' ? 'Not in this snapshot' : 'Loading levels…') + '</span></td>') + '</tr>';
     }).join('');
     if (rows === srHtml) return;
     var el = $('srTf').tBodies[0], fe = document.activeElement, fp = fe && el.contains(fe) ? fe.dataset.p : null;
@@ -2153,34 +2161,42 @@ import {mountOverview} from './overview.js';
   var ladderHtml = '', BELL = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5V5.6a3 3 0 0 1 6 0v2.9l1 1H2zM5 10.6h2"/></svg>';
 
   function renderLiq() {
-    var A = S.A;
-    var mx = Math.max.apply(null, A.liq.above.concat(A.liq.below).map(function (x) { return x.w; }).concat([1e-9]));
-    var ph = '';
-    A.liq.above.slice().sort(function (a, b) { return b.p - a.p; }).forEach(function (x) {
-      ph += '<span class="pos">Hyp. short liq</span><span class="meter"><i style="width:' + (x.w / mx * 100).toFixed(0) + '%;background:' + C.up + '"></i></span><span class="num">' + fmt(x.p, 1) + '</span>';
-    });
-    ph += '<span class="lbl" style="color:' + C.gold + '">Price</span><span></span><span class="num" style="color:' + C.gold + '">' + fmt(A.price, 1) + '</span>';
-    A.liq.below.forEach(function (x) {
-      ph += '<span class="neg">Hyp. long liq</span><span class="meter"><i style="width:' + (x.w / mx * 100).toFixed(0) + '%;background:' + C.down + '"></i></span><span class="num">' + fmt(x.p, 1) + '</span>';
-    });
-    $('pockets').innerHTML = ph;
-
-    var B = A.B, pl = '';
-    function poolRow(s, side) {
-      var d = s.p - A.price;
-      return '<div class="kv"><span>' + (side === 'buy' ? 'High ' : 'Low ') + dayTime(B[s.i].t * 1000) + '</span><span>' + fmt(s.p) + ' <span class="' + (d >= 0 ? 'pos' : 'neg') + '">' + (d >= 0 ? '+' : '') + fmt(d) + '</span></span></div>';
+    var A = S.A, B = A.B;
+    put('liqContext',S.tf + ' · ' + (binance ? 'USDT' : 'USD'));
+    function distance(d) { return (d >= 0 ? '+' : '−') + fmt(Math.abs(d)); }
+    function poolGroup(items, upper) {
+      var rows = items.map(function (s) {
+        return '<li><span><strong>' + (upper ? 'Swing high' : 'Swing low') + '</strong><small>' +
+          dayTime(B[s.i].t * 1000) + '</small></span><span><strong class="liq-price">' + fmt(s.p) +
+          '</strong><small>' + distance(s.p - A.price) + ' from price</small></span></li>';
+      }).join('');
+      return '<div class="liq-list ' + (upper ? 'liq-high' : 'liq-low') + '"><h3>' + (upper ? 'Above price · untaken highs' : 'Below price · untaken lows') +
+        '</h3>' + (rows ? '<ul>' + rows + '</ul>' : '<p class="liq-empty">' + (upper ? 'No untaken highs in range.' : 'No untaken lows in range.') + '</p>') + '</div>';
     }
-    A.pools.above.slice().reverse().forEach(function (s) { pl += poolRow(s, 'buy'); });
-    A.pools.below.forEach(function (s) { pl += poolRow(s, 'sell'); });
-    $('pools').innerHTML = pl || '<div class="empty">No untaken swing highs or lows in the loaded range.</div>';
+    $('pools').innerHTML = poolGroup(A.pools.above.slice().reverse(), true) + poolGroup(A.pools.below, false);
 
     var rec = A.swp.slice().reverse();
-    $('sweeps').innerHTML = rec.length ? '<div class="tbl-wrap"><table><tbody>' + rec.map(function (s) {
-      return '<tr><td class="num">' + dayTime(B[s.i].t * 1000) + '</td><td class="' + (s.side === 'buy' ? 'neg' : 'pos') + '">' + (s.side === 'buy' ? 'Highs swept' : 'Lows swept') +
-        '</td><td class="r num">' + fmt(s.p) + '</td><td class="r num" style="color:' + C.muted + '">' + (s.side === 'buy' ? '+' : '−') + fmt(Math.abs(s.ext - s.p)) + '</td></tr>';
-    }).join('') + '</tbody></table></div>' : '<div class="empty">No sweeps in the loaded range.</div>';
-  }
+    $('sweeps').innerHTML = rec.length ? '<ol class="liq-sweep-list">' + rec.map(function (s) {
+      var upper = s.side === 'buy';
+      return '<li class="' + (upper ? 'liq-high' : 'liq-low') + '"><span><strong class="sweep-label">' + (upper ? 'Highs swept' : 'Lows swept') +
+        '</strong><small>' + dayTime(B[s.i].t * 1000) + '</small></span><span><strong class="liq-price">' + fmt(s.p) +
+        '</strong><small>Wick ' + (upper ? '+' : '−') + fmt(Math.abs(s.ext - s.p)) + '</small></span></li>';
+    }).join('') + '</ol>' : '<p class="liq-empty">No sweeps in the loaded range.</p>';
 
+    var mx = Math.max.apply(null, A.liq.above.concat(A.liq.below).map(function (x) { return x.w; }).concat([1e-9]));
+    function scenarioGroup(items, upper) {
+      if (!items.length) return '';
+      return '<div class="scenario-group"><h3>' + (upper ? 'Short liquidation scenarios' : 'Long liquidation scenarios') + '</h3>' + items.map(function (x) {
+        var weight = (x.w / mx * 100).toFixed(0);
+        return '<div class="scenario-row"><span class="scenario-meter" role="img" aria-label="Relative model weight ' + weight +
+          '%"><i style="width:' + weight + '%;background:' + (upper ? C.up : C.down) + '"></i></span><strong>' +
+          fmt(x.p, 1) + '</strong></div>';
+      }).join('') + '</div>';
+    }
+    $('pockets').innerHTML = scenarioGroup(A.liq.above.slice().sort(function (a, b) { return b.p - a.p; }), true) +
+      '<div class="scenario-current"><span>Current price</span><strong>' + fmt(A.price, 1) + '</strong></div>' +
+      scenarioGroup(A.liq.below, false) + (!A.liq.above.length && !A.liq.below.length ? '<p class="liq-empty">No modeled levels in range.</p>' : '');
+  }
   // the quote bar is redrawn at most once per animation frame, however fast quotes arrive
   var hdrFrame = 0;
   function renderHeader() {

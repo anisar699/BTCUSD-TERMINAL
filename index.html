@@ -196,9 +196,18 @@
               <ul class="custom-levels" id="customLevels"></ul>
             </details>
           </section>
-          <section class="sec" aria-labelledby="srTitle">
-            <h2><span class="lbl" id="srTitle">S/R by timeframe</span><span class="hint">nearest 2 each side</span></h2>
-            <div class="tbl-wrap"><table class="srtf" id="srTf" aria-labelledby="srTitle"><thead><tr><th scope="col">TF</th><th scope="col" class="r tf-support">Support</th><th scope="col" class="r tf-resistance">Resistance</th></tr></thead><tbody></tbody></table></div>
+          <section class="sec sr-panel" aria-labelledby="srTitle">
+            <div class="sr-heading">
+              <div><h2 id="srTitle" class="lbl">S/R by timeframe</h2><p>Nearest 2 levels on each side</p></div>
+              <span class="sr-current-chip" id="srContext" hidden></span>
+            </div>
+            <div class="tbl-wrap sr-matrix">
+              <table class="srtf" id="srTf" aria-labelledby="srTitle" aria-describedby="srLegend">
+                <thead><tr><th scope="col">TF</th><th scope="col" class="tf-support">Support</th><th scope="col" class="tf-resistance">Resistance</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p id="srLegend" class="sr-legend"><span>± Distance from price · × Touches</span><span>Tap a price to toggle its alert</span></p>
             <details class="levels-help"><summary>How to read timeframe levels</summary><p class="caption">Each timeframe's own zones from its closed candles: swing highs and lows within half an ATR clustered, kept while price respects them; ×n counts separate tests. The small figure is the distance from price in the selected quote currency. Tap a level to be alerted when price reaches it.</p></details>
           </section>
           <section class="sec alerts" aria-labelledby="alertsTitle">
@@ -329,18 +338,20 @@
           </div>
         </div>
         <div class="pane" id="pane-liquidity" role="tabpanel" aria-labelledby="tab-liquidity">
-          <section class="sec">
-            <h2><span class="lbl">Hypothetical leverage levels</span><span class="hint">scenario, not data</span></h2>
-            <div class="pockets" id="pockets"></div>
-            <p class="caption">A what-if, not observed positions: it assumes positions opened at the typical price of high-volume and swing bars with 10x / 25x / 50x / 100x leverage (weights 16 / 26 / 30 / 28%) and a 0.5% maintenance margin, and drops a level once price trades through it. The spot feed provides trades and candles. Turn on "Hypothetical leverage levels" to draw it.</p>
-          </section>
-          <section class="sec">
-            <h2><span class="lbl">Potential liquidity</span><span class="hint">untaken highs and lows</span></h2>
+          <section class="sec liq-panel" aria-labelledby="liqPoolsTitle">
+            <div class="liq-heading"><div><h2 id="liqPoolsTitle" class="lbl">Potential liquidity</h2><p>Untaken swing highs and lows</p></div><span class="liq-tag" id="liqContext">Chart levels</span></div>
             <div id="pools"></div>
           </section>
-          <section class="sec">
-            <h2><span class="lbl">Sweeps</span><span class="hint">wick through a swing, close back · latest first</span></h2>
+          <section class="sec liq-panel" aria-labelledby="liqSweepsTitle">
+            <div class="liq-heading"><div><h2 id="liqSweepsTitle" class="lbl">Recent sweeps</h2><p>Wick through a swing, then a close back inside.</p></div><span class="liq-tag">Latest first</span></div>
             <div id="sweeps"></div>
+          </section>
+          <section class="sec liq-panel" aria-labelledby="liqScenarioTitle">
+            <details class="liq-scenario">
+              <summary><span id="liqScenarioTitle">Hypothetical leverage levels</span><span class="liq-tag">Model only</span></summary>
+              <div id="pockets"></div>
+              <p class="caption">A what-if, not observed positions: it assumes positions opened at the typical price of high-volume and swing bars with 10x / 25x / 50x / 100x leverage (weights 16 / 26 / 30 / 28%) and a 0.5% maintenance margin, and drops a level once price trades through it. The spot feed provides trades and candles. Turn on "Hypothetical leverage levels" to draw it.</p>
+            </details>
           </section>
         </div>
         <div class="pane" id="pane-setups" role="tabpanel" aria-labelledby="tab-setups">
