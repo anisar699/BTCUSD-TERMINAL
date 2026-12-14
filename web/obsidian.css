@@ -249,3 +249,58 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
   #closeFlow{display:inline-flex;min-height:38px}
   .side .tabs .tab{font-size:clamp(11px,3.2vw,13px);min-width:0;min-height:40px}
 }
+
+/* Levels: keep the ladder's numbers aligned without stealing width from names. */
+#pane-levels .levels-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#pane-levels .levels-heading h2{font:650 19px/1.2 Inter,sans-serif;letter-spacing:-.025em;color:var(--fg);margin:0 0 4px;text-transform:none}
+#levelsContext{font:12px/1.4 Inter,sans-serif;color:var(--sub)}
+#jumpLevelPrice{min-height:36px;color:var(--gold-soft);border-color:var(--gold-deep)}
+#pane-levels .level-group{border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--panel) 72%,var(--frame));overflow:hidden}
+#pane-levels .level-group-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;background:var(--panel-2);border-bottom:1px solid var(--line);font:11px/1.4 Inter,sans-serif;color:var(--sub)}
+#pane-levels .level-group-title h3{font:650 12px/1.3 Inter,sans-serif;margin:0}
+#pane-levels .level-group-above .level-group-title h3{color:var(--down)}
+#pane-levels .level-group-below .level-group-title h3{color:var(--up)}
+#pane-levels .level-group .empty{padding:8px 10px}
+#pane-levels .ladder .row{grid-template-columns:7px minmax(0,1fr) max-content 36px;gap:7px;min-height:48px;padding:3px 6px 3px 9px}
+#pane-levels .ladder .row .k{width:6px;height:6px;border-radius:2px}
+#pane-levels .ladder .row .t{color:var(--fg);font:500 12px/1.35 Inter,sans-serif}
+#pane-levels .level-values{min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+#pane-levels .level-values .p{display:block;font:650 13px/1.4 var(--font-mono);color:var(--fg)}
+#pane-levels .level-values .d{display:flex;justify-content:flex-end;gap:5px;min-width:0;margin-top:2px;font:10px/1.3 var(--font-mono);color:var(--sub)}
+#pane-levels .level-atr{border-left:1px solid var(--line);padding-left:5px}
+#pane-levels .level-group-above .level-delta{color:var(--down)}
+#pane-levels .level-group-below .level-delta{color:var(--up)}
+#pane-levels .near-level{background:color-mix(in srgb,var(--gold) 6%,transparent)}
+#pane-levels .ladder .bell{width:36px;height:36px;border-color:var(--line-soft);color:var(--sub)}
+#pane-levels .ladder .bell svg{width:14px;height:14px}
+#pane-levels .ladder .bell:hover{border-color:var(--gold-deep);color:var(--gold-soft)}
+#pane-levels .ladder .bell[aria-pressed="true"]{color:#201707;border-color:var(--gold);background:var(--gold)}
+#pane-levels .ladder .bell:focus-visible,#pane-levels .srp:focus-visible{outline-offset:-2px}
+#pane-levels .ladder .now{align-items:center;min-height:41px;margin:7px 0;padding:7px 10px;gap:8px;border-radius:8px;
+  border:1px solid var(--gold-deep);background:linear-gradient(100deg,color-mix(in srgb,var(--gold) 15%,var(--panel)),var(--panel));}
+#pane-levels .now span{display:flex;align-items:center;gap:7px;color:var(--gold-soft);font:650 12px/1.35 Inter,sans-serif}
+#pane-levels .now i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gold)}
+#pane-levels .now strong{font-size:15px;font-weight:650}
+#pane-levels .now:focus{outline:2px solid var(--gold);outline-offset:2px}
+#pane-levels .levels-help{margin:11px 0 0;color:var(--sub);font:12px/1.45 Inter,sans-serif}
+#pane-levels .levels-help summary,#pane-levels .sa-more summary{cursor:pointer;color:var(--gold-soft);padding:4px 0}
+#pane-levels .srtf{table-layout:fixed}
+#pane-levels .srtf th:first-child{width:40px}
+#pane-levels .srtf thead th{padding-inline:5px}
+#pane-levels .srtf th[scope="row"]{border-top:1px solid var(--line-soft);padding:6px 4px;color:var(--sub)}
+#pane-levels .srtf .cur th[scope="row"]{box-shadow:inset 2px 0 var(--gold);color:var(--gold-soft);background:var(--panel-2)}
+#pane-levels .srtf .cur td:first-of-type{box-shadow:none;padding-left:0}
+#pane-levels .srtf .tf-support,#pane-levels .srp.S .srp-price{color:var(--up)}
+#pane-levels .srtf .tf-resistance,#pane-levels .srp.R .srp-price{color:var(--down)}
+#pane-levels .srp{flex-direction:column;align-items:flex-end;justify-content:center;gap:2px;min-height:34px;padding:4px 5px}
+#pane-levels .srp+.srp{margin-top:2px}
+#pane-levels .srp .srp-meta{display:flex;justify-content:flex-end;gap:5px}
+#pane-levels .srp small,#pane-levels .srp sup{color:var(--sub);min-width:0;white-space:nowrap}
+#pane-levels .srp[aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 9%,transparent)}
+@media(max-width:760px){
+  #jumpLevelPrice,#pane-levels .ladder .bell{min-height:44px}
+  #pane-levels .ladder .row{grid-template-columns:7px minmax(0,1fr) max-content 44px;gap:6px;min-height:53px}
+  #pane-levels .ladder .bell{width:44px}
+  #pane-levels .srp{min-height:44px}
+  #pane-levels .levels-help summary,#pane-levels .sa-more summary{padding-block:9px}
+}

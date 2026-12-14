@@ -1937,7 +1937,10 @@ import {mountOverview} from './overview.js';
     var A = S.A;
     if (S.tab === 'overview') { renderGoldOverview(); renderBrief(); renderPatterns(); }
     if (!A) {
-      ['gauge','votes','sigs','ladder','pockets','pools','sweeps'].forEach(id => put(id,''));
+      ['gauge','votes','sigs','levelsAbove','levelsBelow','pockets','pools','sweeps'].forEach(id => put(id,''));
+      $('ladder').hidden = $('jumpLevelPrice').hidden = true;
+      $('levelsWaiting').hidden = false;
+      put('levelsContext','Price ladder');
       put('verdict','—'); put('sumTf',S.tf); put('atrv','—');
       ['cb','cn','cs'].forEach(id => put(id,'0'));
       renderMTF();
@@ -2056,13 +2059,14 @@ import {mountOverview} from './overview.js';
       var nm = (kind === 'R' ? 'Resistance ' : 'Support ') + k + (q.hits > 1 ? ' ×' + q.hits : ''), d = q.mid - p, on = alertAt(q.mid) >= 0;
       return '<button type="button" class="srp ' + kind + '" data-p="' + q.mid + '" data-n="' + esc(nm) + '" aria-pressed="' + on + '" title="' + esc(nm) + ' · ' + fmt(q.bot) + '–' + fmt(q.top) +
         ' · ' + (d >= 0 ? '+' : '') + fmt(d) + ' (' + (Math.abs(d) / atr).toFixed(1) + '× ' + S.tf + ' ATR) · tap for an alert" aria-label="' + (on ? 'Cancel the alert at ' : 'Alert me at ') + fmt(q.mid) + ', ' + esc(nm) + '">' +
-        fmt(q.mid) + (q.hits > 1 ? '<sup>×' + q.hits + '</sup>' : '<sup></sup>') + '<small>' + (d >= 0 ? '+' : '−') + fmt(Math.abs(d), 1) + '</small></button>';
+        '<span class="srp-price">' + fmt(q.mid) + '</span><span class="srp-meta"><small>' + (d >= 0 ? '+' : '−') + fmt(Math.abs(d), 1) + '</small>' +
+        (q.hits > 1 ? '<sup>×' + q.hits + '</sup>' : '') + '</span></button>';
     };
     var rows = TFK.map(function (k) {
       var sr = srNear(k, p, 2);
-      if (!sr.ok) return '<tr><td class="num">' + k + '</td><td colspan="2" class="empty">' + (S.src === 'snapshot' ? 'not in this snapshot' : 'loading…') + '</td></tr>';
+      if (!sr.ok) return '<tr><th scope="row" class="num">' + k + '</th><td colspan="2" class="empty">' + (S.src === 'snapshot' ? 'not in this snapshot' : 'loading…') + '</td></tr>';
       var cell = function (list, kind) { return list.length ? list.map(function (q) { return btn(q, kind, k); }).join('') : '<span class="empty">none in range</span>'; };
-      return '<tr' + (k === S.tf ? ' class="cur"' : '') + '><td class="num">' + k + '</td><td class="r">' + cell(sr.S, 'S') + '</td><td class="r">' + cell(sr.R, 'R') + '</td></tr>';
+      return '<tr' + (k === S.tf ? ' class="cur"' : '') + '><th scope="row" class="num">' + k + '</th><td class="r">' + cell(sr.S, 'S') + '</td><td class="r">' + cell(sr.R, 'R') + '</td></tr>';
     }).join('');
     if (rows === srHtml) return;
     var el = $('srTf').tBodies[0], fe = document.activeElement, fp = fe && el.contains(fe) ? fe.dataset.p : null;
@@ -2117,17 +2121,33 @@ import {mountOverview} from './overview.js';
     lv = one;
     var above = lv.filter(function (x) { return x.p > p; }).sort(function (a, b) { return a.p - b.p; }).slice(0, 8).reverse();
     var below = lv.filter(function (x) { return x.p < p; }).sort(function (a, b) { return b.p - a.p; }).slice(0, 8);
-    function row(x) {
+    function row(x, index, group) {
       var d = x.p - p, on = alertAt(x.p) >= 0;
-      return '<div class="row"><span class="k" style="background:' + x.color + '"></span><span class="t" title="' + esc(x.name) + '">' + esc(x.name) + '</span><span class="p">' + fmt(x.p) +
-        '</span><span class="d" title="' + (d / p * 100).toFixed(2) + '% from price">' + (d >= 0 ? '+' : '') + fmt(d) + ' · ' + (Math.abs(d) / A.atr).toFixed(1) + '× ATR</span>' +
-        '<button type="button" class="bell" data-p="' + x.p + '" data-n="' + esc(x.name) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Cancel the alert at ' : 'Alert me at ') + fmt(x.p) + ', ' + esc(x.name) + '">' + BELL + '</button></div>';
+      var nearest = group === 'above' ? index === above.length - 1 : index === 0;
+      var atr = A.atr > 0 ? (Math.abs(d) / A.atr).toFixed(1) + '× ATR' : '— ATR';
+      return '<div class="row' + (nearest ? ' near-level' : '') + '"><i class="k" aria-hidden="true" style="background:' + x.color +
+        '"></i><span class="t" title="' + esc(x.name) + '">' + esc(x.name) +
+        '</span><span class="level-values"><strong class="p">' + fmt(x.p) +
+        '</strong><span class="d" title="' + (d / p * 100).toFixed(2) +
+        '% from price"><span class="level-delta">' + (d >= 0 ? '+' : '−') + fmt(Math.abs(d)) +
+        '</span><span class="level-atr">' + atr + '</span></span></span>' +
+        '<button type="button" class="bell" data-p="' + x.p + '" data-n="' + esc(x.name) +
+        '" aria-pressed="' + on + '" aria-label="' + (on ? 'Cancel the alert at ' : 'Alert me at ') + fmt(x.p) +
+        ', ' + esc(x.name) + '">' + BELL + '</button></div>';
     }
-    // rebuilt on every refresh, so keyboard focus on a bell is carried over to the same level
     var lad = $('ladder'), fe = document.activeElement, fp = fe && lad.contains(fe) && fe.classList.contains('bell') ? fe.dataset.p : null;
-    var html = above.map(row).join('') + '<div class="now"><span>Price</span><span>' + fmt(p) + '</span></div>' + below.map(row).join('');
+    lad.hidden = $('jumpLevelPrice').hidden = false;
+    $('levelsWaiting').hidden = true;
+    put('levelsContext','Price ladder · ' + S.tf + ' · ' + (binance ? 'USDT' : 'USD'));
+    put('levelCurrentPrice',fmt(p));
+    put('levelsAboveCount',above.length + (above.length === 1 ? ' level' : ' levels'));
+    put('levelsBelowCount',below.length + (below.length === 1 ? ' level' : ' levels'));
+    var top = above.map((x,i) => row(x,i,'above')).join('') || '<p class="empty">No levels above in range.</p>';
+    var bottom = below.map((x,i) => row(x,i,'below')).join('') || '<p class="empty">No levels below in range.</p>';
+    var html = top + bottom;
     if (html === ladderHtml) return;
-    ladderHtml = html; lad.innerHTML = html;
+    ladderHtml = html;
+    $('levelsAbove').innerHTML = top; $('levelsBelow').innerHTML = bottom;
     if (fp) { var nb = lad.querySelector('.bell[data-p="' + fp + '"]'); if (nb) nb.focus({ preventScroll: true }); }
   }
   var ladderHtml = '', BELL = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5V5.6a3 3 0 0 1 6 0v2.9l1 1H2zM5 10.6h2"/></svg>';
@@ -3884,6 +3904,11 @@ import {mountOverview} from './overview.js';
   })();
 
   // ---- alerts ----
+  $('jumpLevelPrice').addEventListener('click', function () {
+    var target = $('levelPriceAnchor');
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center'});
+  });
   $('ladder').addEventListener('click', function (e) { var b = e.target.closest('.bell'); if (b) armLevel(+b.dataset.p, b.dataset.n); });
   $('srTf').addEventListener('click', function (e) { var b = e.target.closest('.srp'); if (b) armLevel(+b.dataset.p, b.dataset.n); });
   $('alArmed').addEventListener('click', function (e) { var b = e.target.closest('button[data-p]'); if (b) armLevel(+b.dataset.p, ''); });

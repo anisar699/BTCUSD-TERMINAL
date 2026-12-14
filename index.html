@@ -166,10 +166,24 @@
           </section>
         </div>
         <div class="pane" id="pane-levels" role="tabpanel" aria-labelledby="tab-levels">
-          <section class="sec">
-            <h2><span class="lbl">Key levels</span><span class="hint">distance from price</span></h2>
-            <div class="ladder" id="ladder"></div>
-            <p class="caption">Support and resistance cluster the swing highs and lows of each timeframe (the chart's own, and the nearest one each side of every other timeframe); ×n counts separate tests from the side the zone now faces. Confluence is where 15m, 1H and 4H zones overlap. Pivots are TradingView "Traditional" (R3 = H + 2(P − L)), daily up to 15m, weekly up to 4H, monthly on 1D, from the last completed period. "Untaken" means no later candle reached the level. The Asia range is 00:00–06:00 UTC. Distances are in quote currency and in multiples of the chart's ATR 14.</p>
+          <section class="sec levels-card" aria-labelledby="levelsTitle">
+            <div class="levels-heading">
+              <div><h2 id="levelsTitle" class="lbl">Key levels</h2><span id="levelsContext">Price ladder</span></div>
+              <button type="button" class="ghost" id="jumpLevelPrice" hidden>Go to price</button>
+            </div>
+            <p class="caption levels-loading" id="levelsWaiting" role="status">Waiting for chart data…</p>
+            <div class="ladder" id="ladder" hidden>
+              <div class="level-group level-group-above" role="group" aria-labelledby="levelsAboveTitle">
+                <div class="level-group-title"><h3 id="levelsAboveTitle">Above price</h3><span id="levelsAboveCount"></span></div>
+                <div id="levelsAbove"></div>
+              </div>
+              <div class="now" id="levelPriceAnchor" tabindex="-1"><span><i aria-hidden="true"></i> Current price</span><strong id="levelCurrentPrice">—</strong></div>
+              <div class="level-group level-group-below" role="group" aria-labelledby="levelsBelowTitle">
+                <div class="level-group-title"><h3 id="levelsBelowTitle">Below price</h3><span id="levelsBelowCount"></span></div>
+                <div id="levelsBelow"></div>
+              </div>
+            </div>
+            <details class="levels-help"><summary>How to read key levels</summary><p class="caption">Support and resistance cluster the swing highs and lows of each timeframe (the chart's own, and the nearest one each side of every other timeframe); ×n counts separate tests from the side the zone now faces. Confluence is where 15m, 1H and 4H zones overlap. Pivots are TradingView "Traditional" (R3 = H + 2(P − L)), daily up to 15m, weekly up to 4H, monthly on 1D, from the last completed period. "Untaken" means no later candle reached the level. The Asia range is 00:00–06:00 UTC. Distances are in quote currency and in multiples of the chart's ATR 14.</p></details>
           </section>
           <section class="sec">
             <details class="sa-more"><summary>Custom levels</summary>
@@ -184,8 +198,8 @@
           </section>
           <section class="sec" aria-labelledby="srTitle">
             <h2><span class="lbl" id="srTitle">S/R by timeframe</span><span class="hint">nearest 2 each side</span></h2>
-            <div class="tbl-wrap"><table class="srtf" id="srTf"><thead><tr><th>TF</th><th class="r">Support</th><th class="r">Resistance</th></tr></thead><tbody></tbody></table></div>
-            <p class="caption">Each timeframe's own zones from its closed candles: swing highs and lows within half an ATR clustered, kept while price respects them; ×n counts separate tests. The small figure is the distance from price in the selected quote currency. Tap a level to be alerted when price reaches it.</p>
+            <div class="tbl-wrap"><table class="srtf" id="srTf" aria-labelledby="srTitle"><thead><tr><th scope="col">TF</th><th scope="col" class="r tf-support">Support</th><th scope="col" class="r tf-resistance">Resistance</th></tr></thead><tbody></tbody></table></div>
+            <details class="levels-help"><summary>How to read timeframe levels</summary><p class="caption">Each timeframe's own zones from its closed candles: swing highs and lows within half an ATR clustered, kept while price respects them; ×n counts separate tests. The small figure is the distance from price in the selected quote currency. Tap a level to be alerted when price reaches it.</p></details>
           </section>
           <section class="sec alerts" aria-labelledby="alertsTitle">
             <h2><span class="lbl" id="alertsTitle">Alerts</span><span class="hint">while this page is open</span></h2>
