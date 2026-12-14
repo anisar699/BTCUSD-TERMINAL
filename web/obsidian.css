@@ -201,3 +201,26 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
 #flowLab .band i{display:block;height:9px;border-radius:2px}
 #flowLab .band span:last-child{text-align:right}
 #liqReports,#liqClusters{font:12px/1.5 var(--font-mono)}
+
+#confirmation{margin:14px 0 17px;border-block:1px solid var(--line);padding:15px 0 5px;font:13px/1.5 Inter,sans-serif;color:var(--sub);font-variant-numeric:tabular-nums}
+#confirmation header,.cfControls{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#confirmation header span{border:1px solid var(--line);padding:3px 7px;color:var(--gold);font-size:11px;border-radius:5px}
+#confirmation h2,#confirmation summary{font:600 19px var(--serif);letter-spacing:normal;text-transform:none;color:var(--gold-soft);margin:0}
+#confirmation summary{font-size:15px;cursor:pointer;padding:10px 0}
+#confirmation details{border-top:1px solid var(--line-soft)}
+#confirmation summary::marker{color:var(--gold)}
+#confirmation p{font:12px/1.5 Inter,sans-serif;margin:7px 0 12px;color:var(--muted)}
+#confirmation a,#confirmation #cfSignal{color:var(--gold)}
+.cfGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cfGrid div{border:1px solid var(--line-soft);border-radius:8px;padding:8px 12px;background:linear-gradient(125deg,var(--panel-2),transparent)}
+.cfGrid strong{display:block;font:600 22px/1.4 var(--serif)}
+#cfLong,#confirmation .met{color:var(--up)}
+#cfShort{color:var(--down)}
+#cfMatrix>div,#cfReport>div{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;font-size:12px;border-bottom:1px solid var(--line-soft);padding:5px 0}
+#cfMatrix span:not(:first-child),#cfReport span:not(:first-child){text-align:right}
+#cfReport>div{grid-template-columns:1fr auto;gap:6px}
+#confirmation select,#confirmation input[type=number],#cfRun{font:13px Inter;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);color:var(--fg);width:auto}
+#confirmation input[type=number]{width:62px}
+#confirmation input[type=checkbox]{accent-color:var(--gold);vertical-align:middle}
+#confirmation #cfRun{color:var(--bg);background:var(--gold);cursor:pointer;font-weight:600}
+#cfReport strong{display:block;color:var(--gold-soft);margin:12px 0 5px}

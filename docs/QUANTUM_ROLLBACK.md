@@ -15,3 +15,5 @@ Obsidian Gold v1 was live at Worker version `f3bcd5ce-00d7-42e5-b4d6-59c925073f1
 Before Binance order flow and perpetual metrics the live Worker was `ae129cc9-3191-425a-9729-77c90bba6a9a` on `design/obsidian-gold-v2` (73c85c4). Revert the commit tagged `release/binance-flow-v1` for a source rollback, then test and run the guest build. No schema or binding change is needed.
 
 Before Flow lab, `release/binance-flow-v1` (98a4a30) was deployed at Worker version `15bfe40e-01d4-4f67-805d-41a6c3ea0bf3`. Revert the change tagged `release/flow-lab-v1` to restore phases 1 and 2. Test and deploy the guest build. No migration or account changes are involved.
+
+Before Binance confirmation research, the live Worker was `3e2c5589-8bcd-4a7f-aeb6-d91b9cdcf86e` at tag `release/flow-lab-v1` (48afa2c). Revert the commit tagged `release/confirmation-v1`, run tests and deploy the guest build for a source rollback. No schema, account, payment or journal changes are needed.

@@ -12,6 +12,7 @@ import {setupChartTools} from './chart-tools.js';
 import './style.css';
 import './workspace.css';
 import './obsidian.css';
+import {confirmationPanel} from './confirmation-panel.js';
 import {flowLab} from './flow-lab.js';
 import {closedFlow} from './flow.js';
 import {intelligence} from './intelligence.js';
@@ -2699,6 +2700,8 @@ import {mountOverview} from './overview.js';
     h += '</div>';
     h += z.below ? '<div class="sa-size warn">SL too wide for this risk: the minimum lot (' + SA.set.minLot + ') exceeds your ' + money + fmt(z.riskUsd) + ' risk.</div>'
       : '<div class="sa-size">' + saLots(z.lots) + ' lot · risk ' + money + fmt(z.atRisk) + ' · ' + saTranches(s, z.lots) + '</div>';
+    const flowScore=confirmation?.score(s);
+    if(flowScore)h+='<div class="via">'+esc(flowScore)+'</div>';
     h += saLife(s) + saWhy(s);
     var tm = 'Signal ' + dayTime(s.t * 1000) + ' (<span data-ago="' + s.t + '"></span>)';
     if (!s.done && s.status === 'PENDING') tm += ' · expires in <span data-until="' + (s.t + m.pend * m.sec) + '"></span>';
@@ -2710,6 +2713,7 @@ import {mountOverview} from './overview.js';
     return h;
   }
   function renderSetups() {
+    confirmation?.update();
     var out = SA.out[SA.mode], m = saMode(SA.mode);
     Array.prototype.forEach.call($('saMode').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.m === SA.mode)); });
     Array.prototype.forEach.call($('saViews').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === SA.view)); });
@@ -2968,6 +2972,14 @@ import {mountOverview} from './overview.js';
   const snapshots = new Map();
   const contextRequests = new Map();
   let feed, marketAccess = false, marketState, lastSelected, needsFit = true;
+  const confirmation = binance ? confirmationPanel({
+    now:()=> (feed?.now() ?? Date.now())/1000,snapshots,mode:()=>saMode(SA.mode),
+    visible:()=>S.tab==='setups',fire:fireAlert,
+    ready:m=>{
+      const gate=saGate(m);
+      return marketAccess && !gate.gate && !gate.defer && spreadState(S.tick?.spread,SA.set.maxSpread)==='allowed';
+    }
+  }) : null;
   const lab = binance ? flowLab(()=>feed?.now() ?? Date.now(),()=>TF[S.tf].sec,toast,()=>{
     if(S.on.traded || S.on.forced)overlay.refresh();
   }) : null;
@@ -3317,6 +3329,7 @@ import {mountOverview} from './overview.js';
           marketAccess = enabled;
           intel?.enable(enabled);
           lab?.enable(enabled);
+          confirmation?.enable(enabled);
           $('marketAccess').dataset.checked = 'yes';
           $('marketAccess').hidden = enabled;
           if (enabled) void initialContext();
