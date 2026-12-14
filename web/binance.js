@@ -18,7 +18,8 @@ export function binanceHistory(rows,frame,now){
     const bar=parseBar([row[0]/1000,...row.slice(1,6)],step);
     if(!bar)throw Error('Invalid Binance OHLC');
     // Only a later exchange candle proves closure. Never finalize on the browser clock alone.
-    return {...bar,final:i<rows.length-1};
+    const buy = typeof row[9] === 'string' && row[9].trim() ? Number(row[9]) : NaN;
+    return {...bar,...(buy >= 0 && buy <= bar.volume ? {buy} : {}),final:i<rows.length-1};
   });
   const day=Math.floor(now/86400000)*86400;
   return {frame,pair:'BTC/USDT',source:'Binance Spot',checkedAt:now,ohlcAt:now,bars,
@@ -32,18 +33,18 @@ export async function getBinanceHistory(frame,controller,clock=Date.now){
 }
 
 function trades(rows,now){
-  return rows.flatMap(({id,price,qty,time})=>{
+  return rows.flatMap(({id,price,qty,time,isBuyerMaker})=>{
     if(typeof price!=='string'||typeof qty!=='string')return [];
     if(!Number.isSafeInteger(id)||id<0||!Number.isSafeInteger(time)||time>now+1000||now-time>=tradeFreshMs||
       !(Number(price)>0&&Number.isFinite(Number(price))&&Number(qty)>0&&Number.isFinite(Number(qty))))return [];
-    return [{id,price:Number(price),qty:Number(qty),time,at:now}];
+    return [{id,price:Number(price),qty:Number(qty),time,at:now,side:typeof isBuyerMaker==='boolean' ? (isBuyerMaker?'sell':'buy') : undefined}];
   }).sort((a,b)=>a.id-b.id);
 }
 
 export function binanceMessage({stream,data},now){
   if(data?.s!==symbol)return;
   if(stream==='btcusdt@trade'&&data.e==='trade')
-    return {batch:trades([{id:data.t,price:data.p,qty:data.q,time:data.T}],now)};
+    return {batch:trades([{id:data.t,price:data.p,qty:data.q,time:data.T,isBuyerMaker:data.m}],now)};
   if(stream==='btcusdt@bookTicker'&&Number(data.b)>0&&Number(data.a)>=Number(data.b)&&Number.isFinite(Number(data.a)))
     return {book:{bid:Number(data.b),ask:Number(data.a),at:now}};
 }

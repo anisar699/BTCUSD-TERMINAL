@@ -79,7 +79,7 @@ export function createChartFeed({exchange, onView, onAccess, onTrade, preferRela
       tradeState = next;
       for (const trade of next.accepted) {
         quote = {last:trade.price, at:trade.at, executionAt:trade.time, tradeId:trade.id, channel:'trade', transport};
-        onTrade(quote);
+        onTrade(quote, trade);
       }
     }
     if (streamingTrades(time)) {

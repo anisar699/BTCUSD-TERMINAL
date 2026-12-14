@@ -160,3 +160,22 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
  .tabs .tab{font-size:13px}
 }
 @media(max-width:370px){.qstats dd{font-size:11px}.qstats dt{font-size:10px}.term-nav a{font-size:12px}}
+
+#intel {padding:16px 18px;border-bottom:1px solid var(--line);color:var(--sub);font:13px/1.55 Inter,sans-serif;font-variant-numeric:tabular-nums}
+#intel h2 {display:flex;align-items:center;justify-content:space-between;gap:6px;font:600 18px var(--serif);color:var(--gold-soft);letter-spacing:-.025em;text-transform:none;margin:0 0 12px}
+#intel h2:not(:first-child) {border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+#intel small,#intel p {font:12px/1.45 Inter,sans-serif;letter-spacing:0;color:var(--muted)}
+#intel p {margin:7px 0 12px}
+#intel select {background:var(--panel-2);color:var(--gold-soft);border:1px solid var(--line);border-radius:6px;font:12px Inter;padding:7px 3px}
+#intel input {accent-color:var(--gold);vertical-align:middle}
+#intel label {cursor:pointer}
+.flowGrid {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.flowGrid div {background:var(--panel-2);padding:9px;border-radius:6px;font-size:12px;min-width:0}
+.flowGrid strong {display:block;color:var(--fg);font:600 15px/1.65 var(--font-mono);overflow-wrap:anywhere}
+.flowPair {display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:4px 0}
+.flowPair b {font-weight:550;color:var(--fg)}
+#buyPct,#longPct,#prints .buy span:nth-child(2) {color:var(--up)}
+#sellPct,#shortPct,#prints .sell span:nth-child(2) {color:var(--down)}
+.flowMeter {background:var(--down);overflow:hidden;border-radius:3px;height:6px}
+.flowMeter div {background:var(--up);height:100%}
+#prints {font:12px/1.6 var(--font-mono)}

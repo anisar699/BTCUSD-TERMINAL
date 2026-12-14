@@ -12,6 +12,8 @@ import {setupChartTools} from './chart-tools.js';
 import './style.css';
 import './workspace.css';
 import './obsidian.css';
+import {closedFlow} from './flow.js';
+import {intelligence} from './intelligence.js';
 import {mountOverview} from './overview.js';
 
 (function () {
@@ -86,6 +88,11 @@ import {mountOverview} from './overview.js';
   const exchange = isDemo || selected === 'kraken' ? 'kraken' : 'binance';
   const binance = exchange === 'binance';
   const pair = binance ? 'BTC/USDT' : 'BTC/USD';
+  if (binance) LAYERS.push(
+    {id:'cvd',g:'g-ind',name:'CVD',sw:'--gold',on:false,desc:'Cumulative taker delta in BTC · loaded closed bars since last gap'},
+    {id:'delta',g:'g-ind',name:'Volume delta',sw:'--up',on:false,dir:true,desc:'Aggressive buys minus sells in BTC · closed candles'},
+    {id:'whales',g:'g-liq',name:'Whale bubbles',sw:'--up',on:false,dir:true,desc:'Large observed buys and sells · threshold in Overview'}
+  );
   queueMicrotask(() => mountOverview(isDemo ? null : exchange));
   const assetCode = pair.replace('/', '');
   const venue = binance ? 'Binance' : 'Kraken';
@@ -1143,6 +1150,12 @@ import {mountOverview} from './overview.js';
       osc.hist.priceScale().applyOptions({ scaleMargins: { top: 0.14, bottom: 0.14 } });
       pane++;
     }
+    if (S.on.cvd) {
+      osc.cvd = line(C.gold, 2, pane++);
+      osc.cvd.applyOptions({title:'CVD',lastValueVisible:true});
+    }
+    if (S.on.delta) osc.delta = chart.addSeries(LightweightCharts.HistogramSeries,
+      {title:'Δ BTC',priceLineVisible:false,lastValueVisible:true},pane++);
     var panes = chart.panes();
     for (var i = 1; i < panes.length; i++) panes[i].setStretchFactor(0.22);
     if (panes[0]) panes[0].setStretchFactor(1);
@@ -1151,6 +1164,13 @@ import {mountOverview} from './overview.js';
 
   function pushSeries(full) {
     var A = S.A, B = S.bars[S.tf];
+    if (intel && full) {
+      const step = TF[S.tf].sec;
+      const points = closedFlow(snapshots.get(S.tf)?.bars ?? [],step);
+      intel.closed(points,S.tf,step);
+      osc.cvd?.setData(points.map(p=>({time:p.time,value:p.cvd})));
+      osc.delta?.setData(points.map(p=>({time:p.time,value:p.delta,color:p.delta>=0?C.up:C.down})));
+    }
     if (!B?.length) {
       [candle, ...Object.values(L), vol, ...Object.values(osc)].forEach(s => s?.setData([]));
       put('legend', '');
@@ -1360,6 +1380,7 @@ import {mountOverview} from './overview.js';
 
   var overlayHits = { boxes: [], lines: [] };
   function drawTop(ctx, W, H) {
+    if (S.on.whales) intel?.draw(ctx,TF[S.tf].sec,t=>ts.timeToCoordinate(t),Y,C);
     overlayHits = { boxes: [], lines: [] };
     var A = S.A, vr = visRange(), B = A.B, right = [], taken = [], i, bw = Math.max(1, ts.options().barSpacing);
     var ZS = shownZones(), SRZ = ZS.sr, CFZ = ZS.conf, OBZ = ZS.ob, FVZ = ZS.fvg;
@@ -2943,6 +2964,7 @@ import {mountOverview} from './overview.js';
   const snapshots = new Map();
   const contextRequests = new Map();
   let feed, marketAccess = false, marketState, lastSelected, needsFit = true;
+  const intel = binance ? intelligence(()=>feed?.now() ?? Date.now(),toast,()=>overlay.refresh()) : null;
   let quoteLine, lastQuoteKey, contextOffset = 0;
   let recording, importSequence = 0, replay = false, cursor = 0, replayAt = Infinity, player;
 
@@ -3027,7 +3049,8 @@ import {mountOverview} from './overview.js';
   }
 
   let tradeRange;
-  function recordExecution(quote) {
+  function recordExecution(quote,trade) {
+    intel?.trade(trade,quote.transport);
     const day = utcDay(quote.executionAt / 1000);
     if (day !== utcDay(feed.now() / 1000)) return;
     if (tradeRange?.day !== day) tradeRange = {day,high:quote.last,low:quote.last};
@@ -3284,6 +3307,7 @@ import {mountOverview} from './overview.js';
         monitorBackground:() => AL.notify && globalThis.Notification?.permission === 'granted',
         onAccess:enabled => {
           marketAccess = enabled;
+          intel?.enable(enabled);
           $('marketAccess').dataset.checked = 'yes';
           $('marketAccess').hidden = enabled;
           if (enabled) void initialContext();
@@ -3323,6 +3347,7 @@ import {mountOverview} from './overview.js';
     ['standard', 'Standard', LAYERS.filter(function (l) { return l.on; }).map(function (l) { return l.id; }), 'Most layers on'],
     ['all', 'All', ALL_IDS, 'Every layer: crowded on a phone']
   ];
+  if (binance) VIEWS.splice(1,0,['orderflow','Order flow',['cvd','delta','whales','vwap'],'Closed CVD and delta, VWAP and observed large trades']);
   // "My view": the viewer's own set of layers, saved on this device
   function cleanIds(v) { return Array.isArray(v) ? v.filter(function (id, i) { return ALL_IDS.indexOf(id) >= 0 && v.indexOf(id) === i; }) : null; }
   var myView = cleanIds(load('myView', null));
@@ -3655,11 +3680,11 @@ import {mountOverview} from './overview.js';
   function setLayers(fn, mode = null) {
     S.view = mode;
     store('viewMode', mode);
-    var panes = [S.on.vol, S.on.rsi, S.on.macd].join();
+    var panes = [S.on.vol, S.on.rsi, S.on.macd, S.on.cvd, S.on.delta].join();
     fn(S.on);
     var o = {}; LAYERS.forEach(function (x) { o[x.id] = S.on[x.id]; }); store('layers', o);
     var range = ts.getVisibleLogicalRange();
-    if (panes !== [S.on.vol, S.on.rsi, S.on.macd].join()) buildPanes();
+    if (panes !== [S.on.vol, S.on.rsi, S.on.macd, S.on.cvd, S.on.delta].join()) buildPanes();
     recompute(true);
     if (range) ts.setVisibleLogicalRange(range);
     syncControls();

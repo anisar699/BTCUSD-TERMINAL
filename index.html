@@ -125,6 +125,32 @@
               <div><dt>Support 2</dt><dd id="goldS2">—</dd></div>
             </dl>
           </section>
+          <section id="intel" hidden>
+            <h2>Spot order flow <small id="flowFrame"></small></h2>
+            <div class="flowGrid">
+              <div>Closed Δ · BTC<strong id="flowDelta">—</strong></div>
+              <div>CVD · BTC<strong id="flowCvd">—</strong></div>
+            </div>
+            <p id="flowRange"></p>
+            <div class="flowPair"><span id="buyPct"></span><span id="sellPct"></span></div>
+            <div class="flowMeter"><div id="buyBar"></div></div>
+            <p id="tapeState"></p>
+            <h2>Whale trades <select id="whaleMin" aria-label="Minimum trade in USDT">
+              <option value="50000">50K+ USDT</option><option value="100000">100K+ USDT</option>
+              <option value="500000">500K+ USDT</option><option value="1000000">1M+ USDT</option>
+            </select></h2>
+            <div id="prints"></div>
+            <p>UTC · side · price · value (USDT). Observed fills in the last hour, up to 200.</p>
+            <label><input type="checkbox" id="whaleToast"> On-screen alerts</label>
+            <p>Select View → Order flow for CVD, delta and whale bubbles.</p>
+            <h2>Futures <small>Binance BTCUSDT perpetual</small></h2>
+            <div class="flowPair">Open interest <b id="oiValue">—</b></div>
+            <div class="flowPair">Last funding <b id="fundingValue">—</b></div>
+            <div class="flowPair">Accounts L/S · 5m <b id="ratioValue">—</b></div>
+            <div class="flowPair"><span id="longPct"></span><span id="shortPct"></span></div>
+            <div class="flowMeter"><div id="longBar"></div></div>
+            <p id="futureState">Loading snapshots…</p>
+          </section>
           <section id="book" hidden>
             <h2>Market depth <small id="bookTime"></small></h2>
             <canvas width="760" height="190" aria-label="Order sizes in BTC, bids on the left and asks on the right"></canvas>

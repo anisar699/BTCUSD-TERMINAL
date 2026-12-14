@@ -11,3 +11,5 @@ Cyber Quantum V2 is saved as `rollback/quantum-v2-de64b9c` on `de64b9cb2fd4f5a19
 Obsidian Gold v1 uses the release tag `design/obsidian-gold-v1`. Each subsequent design should have its own immutable Git tag after testing. Before changing a live design, record the active Cloudflare version and the exact source tag. Keep the tags even after a rollback. No account or payment data belongs in the source backup.
 
 Obsidian Gold v1 was live at Worker version `f3bcd5ce-00d7-42e5-b4d6-59c925073f16` on commit `b1ca6bed7c849a4af647105d9ac73e3109e93db2`. To restore just the previous homepage and branding, revert the commit tagged `design/obsidian-gold-v2` on cloudflare-staging. Run tests and the guest build, then deploy and check /, /guide, /legal, /terminal and /demo. To return fully to Quantum, revert v2 first and then v1.
+
+Before Binance order flow and perpetual metrics the live Worker was `ae129cc9-3191-425a-9729-77c90bba6a9a` on `design/obsidian-gold-v2` (73c85c4). Revert the commit tagged `release/binance-flow-v1` for a source rollback, then test and run the guest build. No schema or binding change is needed.
