@@ -113,7 +113,7 @@ test('Binance connections are allowed on the Market chart only',async()=>{
     const response=await worker.fetch(new Request('https://terminal.example'+path),{});
     assert.equal(response.status,200);
     const policy=response.headers.get('content-security-policy');
-    for(const host of ['https://fapi.binance.com','https://data-api.binance.vision','wss://data-stream.binance.vision','wss://stream.binance.com'])
+    for(const host of ['wss://fstream.binance.com','https://fapi.binance.com','https://data-api.binance.vision','wss://data-stream.binance.vision','wss://stream.binance.com'])
       assert.equal(policy.includes(host),path==='/terminal');
   }
 });

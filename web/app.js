@@ -12,6 +12,7 @@ import {setupChartTools} from './chart-tools.js';
 import './style.css';
 import './workspace.css';
 import './obsidian.css';
+import {flowLab} from './flow-lab.js';
 import {closedFlow} from './flow.js';
 import {intelligence} from './intelligence.js';
 import {mountOverview} from './overview.js';
@@ -89,6 +90,8 @@ import {mountOverview} from './overview.js';
   const binance = exchange === 'binance';
   const pair = binance ? 'BTC/USDT' : 'BTC/USD';
   if (binance) LAYERS.push(
+    {id:'traded',g:'g-levels',name:'Traded profile',sw:'--gold',on:false,desc:'Observed volume, POC and value area · choose range in Flow lab'},
+    {id:'forced',g:'g-liq',name:'Liquidation bubbles',sw:'--down',on:false,dir:true,desc:'Reported futures fills at actual futures prices · L long / S short'},
     {id:'cvd',g:'g-ind',name:'CVD',sw:'--gold',on:false,desc:'Cumulative taker delta in BTC · loaded closed bars since last gap'},
     {id:'delta',g:'g-ind',name:'Volume delta',sw:'--up',on:false,dir:true,desc:'Aggressive buys minus sells in BTC · closed candles'},
     {id:'whales',g:'g-liq',name:'Whale bubbles',sw:'--up',on:false,dir:true,desc:'Large observed buys and sells · threshold in Overview'}
@@ -1380,6 +1383,7 @@ import {mountOverview} from './overview.js';
 
   var overlayHits = { boxes: [], lines: [] };
   function drawTop(ctx, W, H) {
+    if (S.on.traded || S.on.forced) lab?.draw(ctx,W,H,S.on,t=>ts.timeToCoordinate(t),Y,C);
     if (S.on.whales) intel?.draw(ctx,TF[S.tf].sec,t=>ts.timeToCoordinate(t),Y,C);
     overlayHits = { boxes: [], lines: [] };
     var A = S.A, vr = visRange(), B = A.B, right = [], taken = [], i, bw = Math.max(1, ts.options().barSpacing);
@@ -2964,6 +2968,9 @@ import {mountOverview} from './overview.js';
   const snapshots = new Map();
   const contextRequests = new Map();
   let feed, marketAccess = false, marketState, lastSelected, needsFit = true;
+  const lab = binance ? flowLab(()=>feed?.now() ?? Date.now(),()=>TF[S.tf].sec,toast,()=>{
+    if(S.on.traded || S.on.forced)overlay.refresh();
+  }) : null;
   const intel = binance ? intelligence(()=>feed?.now() ?? Date.now(),toast,()=>overlay.refresh()) : null;
   let quoteLine, lastQuoteKey, contextOffset = 0;
   let recording, importSequence = 0, replay = false, cursor = 0, replayAt = Infinity, player;
@@ -3051,6 +3058,7 @@ import {mountOverview} from './overview.js';
   let tradeRange;
   function recordExecution(quote,trade) {
     intel?.trade(trade,quote.transport);
+    lab?.trade(trade,quote.transport);
     const day = utcDay(quote.executionAt / 1000);
     if (day !== utcDay(feed.now() / 1000)) return;
     if (tradeRange?.day !== day) tradeRange = {day,high:quote.last,low:quote.last};
@@ -3308,6 +3316,7 @@ import {mountOverview} from './overview.js';
         onAccess:enabled => {
           marketAccess = enabled;
           intel?.enable(enabled);
+          lab?.enable(enabled);
           $('marketAccess').dataset.checked = 'yes';
           $('marketAccess').hidden = enabled;
           if (enabled) void initialContext();
@@ -3348,6 +3357,7 @@ import {mountOverview} from './overview.js';
     ['all', 'All', ALL_IDS, 'Every layer: crowded on a phone']
   ];
   if (binance) VIEWS.splice(1,0,['orderflow','Order flow',['cvd','delta','whales','vwap'],'Closed CVD and delta, VWAP and observed large trades']);
+  if (binance) VIEWS.splice(2,0,['lab','Flow lab',['traded','forced','delta'],'Open heatmap, footprint, profile and futures comparisons']);
   // "My view": the viewer's own set of layers, saved on this device
   function cleanIds(v) { return Array.isArray(v) ? v.filter(function (id, i) { return ALL_IDS.indexOf(id) >= 0 && v.indexOf(id) === i; }) : null; }
   var myView = cleanIds(load('myView', null));
@@ -3664,6 +3674,10 @@ import {mountOverview} from './overview.js';
   function applyView(id) {
     var ids = viewIds(id); if (!ids) return;
     setLayers(function (on) { LAYERS.forEach(function (l) { on[l.id] = ids.indexOf(l.id) >= 0; }); }, id === 'smart' ? 'smart' : null);
+    if (id === 'lab' && binance) {
+      selectTab('overview');
+      requestAnimationFrame(()=>$('flowLab').scrollIntoView({block:'start'}));
+    }
     if (id === 'all' && narrowScreen()) { toast('Every layer is on. On a phone that crowds the chart: <b>Focus</b> or <b>Clean</b> in <b>View</b> shows less.', 6000); allHint = true; }
     else if (allHint) { $('toast').hidden = true; allHint = false; }   // the note about All goes once another view is chosen
   }

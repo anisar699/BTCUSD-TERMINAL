@@ -13,3 +13,5 @@ Obsidian Gold v1 uses the release tag `design/obsidian-gold-v1`. Each subsequent
 Obsidian Gold v1 was live at Worker version `f3bcd5ce-00d7-42e5-b4d6-59c925073f16` on commit `b1ca6bed7c849a4af647105d9ac73e3109e93db2`. To restore just the previous homepage and branding, revert the commit tagged `design/obsidian-gold-v2` on cloudflare-staging. Run tests and the guest build, then deploy and check /, /guide, /legal, /terminal and /demo. To return fully to Quantum, revert v2 first and then v1.
 
 Before Binance order flow and perpetual metrics the live Worker was `ae129cc9-3191-425a-9729-77c90bba6a9a` on `design/obsidian-gold-v2` (73c85c4). Revert the commit tagged `release/binance-flow-v1` for a source rollback, then test and run the guest build. No schema or binding change is needed.
+
+Before Flow lab, `release/binance-flow-v1` (98a4a30) was deployed at Worker version `15bfe40e-01d4-4f67-805d-41a6c3ea0bf3`. Revert the change tagged `release/flow-lab-v1` to restore phases 1 and 2. Test and deploy the guest build. No migration or account changes are involved.

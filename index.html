@@ -151,6 +151,65 @@
             <div class="flowMeter"><div id="longBar"></div></div>
             <p id="futureState">Loading snapshots…</p>
           </section>
+          <section id="flowLab" hidden>
+            <div class="labTitle">Flow lab <small>BTC/USDT · Binance</small></div>
+            <details open>
+              <summary>Order book heatmap</summary>
+              <div class="labBody">
+                <canvas id="depthFilm" width="660" height="320" aria-label="Observed top 20 bid and ask levels over the last two minutes"></canvas>
+                <p id="filmStatus"></p>
+                <div id="wallBid"></div><div id="wallAsk"></div>
+                <p id="bookChange"></p>
+                <p>Green bids · red asks · brighter means larger. Size changes include fills. Orders can disappear.</p>
+              </div>
+            </details>
+            <details open>
+              <summary>Footprint &amp; profile</summary>
+              <div class="labBody">
+                <div class="flowPair"><label>Price step <select id="binSize"><option>5</option><option>10</option><option>25</option><option>50</option></select></label>
+                  <label>Bars <select id="footBars"><option value="0">Current</option><option value="1">Previous</option><option value="2">2 back</option></select></label></div>
+                <p id="footTime"></p>
+                <div class="ladder"><span>Sell BTC</span><span>Price</span><span>Buy BTC</span></div>
+                <div id="footprint"></div>
+                <p>▲ / ▼ 3× imbalance · A possible absorption. Prices are bin floors in USDT.</p>
+                <div class="flowPair"><label>Volume profile <select id="rangeMode"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option><option value="3600">1 hour</option><option value="fixed">Fixed UTC</option></select></label></div>
+                <div id="fixedBounds" hidden>
+                  <label>From <input type="time" step="1" id="labFrom"></label>
+                  <label>To <input type="time" step="1" id="labTo"></label>
+                </div>
+                <p id="profileState"></p>
+                <div class="flowPair" id="valueArea"></div>
+                <div id="profileRows"></div>
+                <p>Gold marks POC · green buys · red sells. Value area targets 70% of observed volume.</p>
+              </div>
+            </details>
+            <details open>
+              <summary>Market comparison</summary>
+              <div class="labBody">
+                <div class="flowPair">Spot · USDT<b id="spotRef"></b></div>
+                <div class="flowPair">Perp mark · USDT<b id="perpRef"></b></div>
+                <div class="flowPair">Mark vs spot<b id="basisPct"></b></div>
+                <div class="flowPair">Premium index · 1m<b id="premiumPct"></b></div>
+                <div class="flowPair">Kraken mid · USD<b id="krakenMid"></b></div>
+                <div class="flowPair">Binance − Kraken · USD<b id="krakenGap"></b></div>
+                <p id="compareNote"></p>
+              </div>
+            </details>
+            <details open>
+              <summary>Liquidations</summary>
+              <div class="labBody">
+                <p id="liqFeed"></p>
+                <div class="flowPair"><span id="longLiq"></span><span id="shortLiq"></span></div>
+                <p id="spikeState"></p>
+                <label><input type="checkbox" id="spikeAlert"> Alert at 100K USDT in 60s</label>
+                <p>5 min clusters · 50 USDT bins · 2+ reports</p>
+                <div id="liqClusters"></div>
+                <p>Recent reports · UTC · side · price · USDT</p>
+                <div id="liqReports"></div>
+                <p>Sampled Binance perpetual fills. Bubbles use futures prices on the Spot scale. Totals may be incomplete.</p>
+              </div>
+            </details>
+          </section>
           <section id="book" hidden>
             <h2>Market depth <small id="bookTime"></small></h2>
             <canvas width="760" height="190" aria-label="Order sizes in BTC, bids on the left and asks on the right"></canvas>
