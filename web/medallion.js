@@ -4,8 +4,9 @@ import {
   Float32BufferAttribute, LineBasicMaterial
 } from 'three';
 
-export function project(root,image){
+export function project(root,image,spin){
   const canvas=document.createElement('canvas');
+  canvas.setAttribute('aria-hidden','true');
   const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
   if(!context)return;
   const renderer=new WebGLRenderer({canvas,context,alpha:true,antialias:true});
@@ -46,7 +47,7 @@ export function project(root,image){
     const phase=t*2*Math.PI/4.8;
     const settle=Math.min(t/.7,1);
     const eased=1-Math.pow(1-settle,3);
-    coin.rotation.set(.045+.075*Math.sin(phase),-.49+.36*Math.sin(phase),-.235+.065*Math.sin(phase-.15)*eased);
+    coin.rotation.set(.045+.075*Math.sin(phase),-.49+.36*Math.sin(phase)+spin.advance(timestamp),-.235+.065*Math.sin(phase-.15)*eased);
     coin.position.y=(.052*Math.sin(phase-.4)-.105*(1-eased))*(reduced.matches?0:1);
     const light=Math.pow(Math.max(0,Math.sin(phase+.6)),3);
     face.color.setRGB(1.03+.10*light,.97+.09*light,.89+.10*light);
@@ -55,7 +56,7 @@ export function project(root,image){
       image.replaceWith(canvas);
       root.classList.add('coin-ready');
     }
-    if(!reduced.matches)raf=requestAnimationFrame(frame);
+    if(!reduced.matches||spin.moving())raf=requestAnimationFrame(frame);
   }
   function refresh(){
     stop();
@@ -69,10 +70,13 @@ export function project(root,image){
     stop();
     canvas.replaceWith(image);
     root.classList.remove('coin-ready');
+    spin.useRenderer(null);
   });
-  canvas.addEventListener('webglcontextrestored',()=>requestAnimationFrame(refresh));
+  function repaint(){if(!raf&&ready())raf=requestAnimationFrame(frame);}
+  canvas.addEventListener('webglcontextrestored',()=>{spin.useRenderer(repaint);requestAnimationFrame(refresh);});
   reduced.addEventListener('change',refresh);
   document.addEventListener('visibilitychange',refresh);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh();}).observe(root);
   new ResizeObserver(()=>{if(visible)refresh();}).observe(root);
+  spin.useRenderer(repaint);
 }

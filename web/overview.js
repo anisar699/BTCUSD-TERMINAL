@@ -1,3 +1,4 @@
+import {makeCoinInteractive} from './coin-spin.js';
 // The flat texture doubles as a low-power fallback for browsers without WebGL.
 function face() {
   const image=document.createElement('canvas');
@@ -187,11 +188,12 @@ export function mountOverview(venue){
   place();mobile.addEventListener('change',place);
   if(venue)depth(document.getElementById('book'),venue);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const spin=makeCoinInteractive(root,image,reduced);
   let started=false;
   function motion(){
     if(started||reduced.matches||navigator.connection?.saveData||!window.WebGL2RenderingContext)return;
     started=true;
-    import('./medallion.js').then(m=>m.project(root,image)).catch(()=>{/* keep the static coin */});
+    import('./medallion.js').then(m=>m.project(root,image,spin)).catch(()=>{/* keep the static coin */});
   }
   reduced.addEventListener('change',motion);
   motion();

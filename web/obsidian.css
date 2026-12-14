@@ -372,3 +372,10 @@ body{background:radial-gradient(ellipse at 32% 0,#c2822430,transparent 55%),var(
   #pane-levels .sr-matrix .srp{padding-inline:4px}
   .srp-price{font-size:11.5px}
 }
+
+/* The gesture belongs to the coin, not the chart. Vertical scroll and zoom stay native. */
+#projection .coin-grip{position:absolute;z-index:2;inset:0 0 auto;margin:auto;width:min(100%,132px);height:89%;
+  border:0;border-radius:50%;background:transparent;cursor:grab;touch-action:pan-y pinch-zoom;
+  pointer-events:auto;user-select:none;padding:0;-webkit-tap-highlight-color:transparent}
+#projection.coin-grabbing .coin-grip{cursor:grabbing}
+#projection .coin-grip:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
